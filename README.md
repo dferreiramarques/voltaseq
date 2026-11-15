@@ -1,5 +1,13 @@
 # VoltaSeq — Loop Sequencer
 
+## Studio 3.0 interface
+
+This checkout includes the new Density × Cutoff-inspired visual direction, implemented as original CSS and JavaScript over the existing sequencer. It includes a persistent top transport, track pattern miniatures, contextual inspector, velocity and preview-level rotary controls, compact/comfortable density, editor focus, timeline zoom and an opt-in four-track demo.
+
+The reusable design system lives separately in `design-system/`. See its `README.md` for integration instructions and open `design-system/index.html` for the standalone reference. It has no link in the application and is excluded from the deployed app build. Run `node build.mjs` to validate syntax and generate `dist/`. Serve over HTTP; use `?demo=1` to open the demo directly.
+
+Neither Density nor Cutoff packages are bundled. MIDI and SysEx exchanges still require browser permission and verification against the physical instrument.
+
 A multi-track MIDI loop sequencer that runs in the browser. Record from a MIDI keyboard or draw notes with the pencil, then send the loop to your synths over MIDI — or hear it through the built-in preview synth.
 
 Every track belongs to an **instrument**. A generic MIDI track gives you a piano roll for any device; dedicated instrument tracks know a specific machine and bring its own editor, sounds and memory tools.
@@ -117,3 +125,4 @@ volca sample 2 USB sample transfer from [volsa2](https://github.com/00nktk/volsa
 MIT — see [LICENSE](LICENSE).
 
 Made by David Marques · [monco.io](https://monco.io) · [Ko-fi](https://ko-fi.com/dferreiramarques)
+

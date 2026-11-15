@@ -625,6 +625,8 @@
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--bg-lighter); }
 </style>
+<link rel="stylesheet" href="studio.css">
+<meta name="description" content="VoltaSeq Studio. A compact multi-track MIDI loop sequencer, piano roll and hardware instrument workspace.">
 </head>
 <body>
 <div class="container">
@@ -865,11 +867,10 @@
 //  VoltaSeq — Loop Sequencer
 // ════════════════════════════════════════════════════════════════════════
 const ROW_H = 14;
-const PX_BEAT = 60;       // pixels per quarter-note beat
+let PX_BEAT = 60;       // pixels per quarter-note beat
 const BEATS_BAR = 4;      // 4/4
-// PICO-8 palette (16 colors). Black (#000000) excluded — invisible on the dark roll.
-const PICO8 = ['#1D2B53','#7E2553','#008751','#AB5236','#5F574F','#C2C3C7','#FFF1E8',
-               '#FF004D','#FFA300','#FFEC27','#00E436','#29ADFF','#83769C','#FF77A8','#FFCCAA'];
+// Studio palette: balanced luminance for notes on dark editing surfaces.
+const PICO8 = ['#b7ed82','#7dc9dd','#c0a0e9','#e9bb6c','#ef9da7','#8fb3ed','#7ed6b1','#d9ab85'];
 const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const noteName = n => NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1);
 
@@ -1679,7 +1680,7 @@ class Seq {
             item.className = 'track-item' + (trk.id === this.activeId ? ' active' : '') + (trk.muted ? ' muted-row' : '');
             item.innerHTML =
                 `<div class="track-color" style="background:${trk.color}"></div>` +
-                `<div class="track-meta"><div class="track-name">${trk.name}<span class="inst-badge">${this.prof(trk).short}</span></div>` +
+                `<div class="track-meta"><div class="track-name">${String(trk.name).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}<span class="inst-badge">${this.prof(trk).short}</span></div>` +
                 `<div class="track-info">${this.prof(trk).trackInfo ? this.prof(trk).trackInfo(trk, this) : trk.notes.length + ' notes · ch' + (trk.channel + 1)}${this.isLive(trk) ? ' · Script' : ''}</div></div>` +
                 `<button class="track-mute ${trk.muted ? 'muted' : ''}">M</button>` +
                 `<div class="track-short">${trk.instrument && trk.instrument !== 'midi' ? this.prof(trk).short : this.tracks.indexOf(trk) + 1}</div>`;
@@ -2536,5 +2537,6 @@ class Seq {
 
 window.seq = new Seq();
 </script>
+<script src="studio.js"></script>
 </body>
 </html>

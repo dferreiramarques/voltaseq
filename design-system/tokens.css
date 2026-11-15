@@ -1,0 +1,14 @@
+/* Volta UI — original design tokens, MIT. Override variables within your app. */
+:root {
+  color-scheme:dark;
+  --bg-main:#111315; --bg-panel:#1a1d20; --bg-control:#25292d; --bg-lighter:#30363b;
+  --border:#343a40; --border-soft:#252b30;
+  --text-primary:#e6e9ec; --text-secondary:#9ca5ad;
+  --accent:#b7ed82; --accent-alt:#c9f6a0; --accent-dark:#303d28;
+  --warning:#e9bb6c; --danger:#f17e88; --success:#b7ed82;
+  --field:#141719; --font-ui:'IBM Plex Sans','Segoe UI',sans-serif;
+  --font-mono:'IBM Plex Mono',Consolas,monospace;
+  --space-1:2px; --space-2:4px; --space-3:6px; --space-4:8px; --space-5:12px; --space-6:16px;
+  --control-h:28px; --radius-sm:4px;
+}
+[data-density=comfortable] {--control-h:32px;}

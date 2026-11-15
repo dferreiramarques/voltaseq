@@ -1,0 +1,13 @@
+import { mkdirSync, copyFileSync, cpSync, readFileSync, rmSync } from 'node:fs';
+import vm from 'node:vm';
+const html=readFileSync('index.html','utf8');
+for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) if(match[1].trim())new vm.Script(match[1]);
+for(const file of ['studio.js','instruments/craft.js','instruments/microfreak.js','instruments/sidstation.js','instruments/td3.js','instruments/volca.js'])new vm.Script(readFileSync(file,'utf8'),{filename:file});
+new vm.Script(readFileSync('design-system/controls.js','utf8'),{filename:'design-system/controls.js'});
+const gallery=readFileSync('design-system/index.html','utf8');
+for(const match of gallery.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(match[1].trim())new vm.Script(match[1]);
+mkdirSync('dist',{recursive:true});
+rmSync('dist/design-system.html',{force:true});
+for(const file of ['index.html','studio.css','studio.js','LICENSE'])copyFileSync(file,'dist/'+file);
+cpSync('instruments','dist/instruments',{recursive:true});
+console.log('Built VoltaSeq Studio: sequencer and 5 instrument editors. Repository-only design system validated and excluded from the app build.');
