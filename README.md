@@ -14,7 +14,32 @@ Every track belongs to an **instrument**. A generic MIDI track gives you a piano
 - MIDI monitor for incoming notes and SysEx
 - Browser preview synth for tracks without a MIDI output; tracks connected to a device are only heard on the device
 - Delete tracks from Track Details or by right-clicking a track (undoable)
-- Save and load projects (`.zip` with `project.json`), including instrument tracks
+- Save and load projects (`.zip` with `project.json`), including instrument tracks and note scripts
+- Note scripts: transform a track's notes with JavaScript, with sliders from `// @param` lines
+
+## Note scripts
+
+Press **Script** in the toolbar to open the script panel beside the editor. Each track can have one script: a JavaScript function that takes the track's notes and returns the notes to play.
+
+```js
+// @param amount 0 1 0.5 0.01        → slider: min max default [step]
+// @param scale minor|major|dorian   → choice; the first option is the default
+
+function process(notes, p, ctx) {
+  // notes: [{ note, velocity, startBeat, durBeats }]   (beats: 1 = quarter note)
+  // p:     the values of the controls above (p.amount, p.scale)
+  // ctx:   { loopBeats, bars, beatsPerBar, bpm, pass, selection }
+  return notes.map(n => ({ ...n, note: snapToScale(n.note, 'C', p.scale) }));
+}
+```
+
+- **Apply** replaces the notes with the result. If notes are selected, only those notes are changed. Ctrl+Enter also applies. Ctrl+Z undoes it.
+- **Live** keeps your notes as they are and plays the script's result. The result is drawn as dashed outlines over your notes. The script runs again on every loop pass, so random scripts vary each time (`ctx.pass` counts the passes since Play). On the TD-3 and volca tracks, whose own editors write the notes, scripts only run Live.
+- **Examples:** Humanize, Chance, Scale Lock, Euclidean, Arpeggiator, Ratchet and Echo.
+- **Helpers:** `rand(lo, hi)`, `chance(p)`, `pick(array)`, `clamp(v, lo, hi)`, `snapToScale(note, root, scale)`, `euclid(pulses, steps, rotate)`, `chords(notes)` (groups notes that start together), `SCALES`, `NOTE_NAMES`.
+- **Errors** are shown with their line number. In Live mode, the last result that worked keeps playing.
+- **Sandbox:** scripts run in a Web Worker without network or storage access. A script that runs longer than 500 ms is stopped. Results are checked before they play: notes are kept between 0 and 127, velocities between 1 and 127, and start times are wrapped into the loop.
+- Scripts and their settings are saved in the project.
 
 ## Instruments
 
