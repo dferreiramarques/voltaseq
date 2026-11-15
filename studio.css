@@ -32,6 +32,7 @@ input[type=checkbox] {accent-color:var(--accent);width:13px;height:13px;}
 .header {height:50px;min-height:50px;padding:0 18px;background:#15181a;gap:20px;}
 .header h1 {font-size:19px;font-weight:600;letter-spacing:-.7px;gap:8px;flex:none;margin:0;}
 .header h1 .logo {width:19px;height:19px;}
+.header h1 a {display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;}
 .brand-dot {color:var(--accent);}
 .brand-edition {font:10px var(--font-mono);text-transform:uppercase;letter-spacing:1.5px;color:var(--text-secondary);padding-left:13px;border-left:1px solid var(--border);}
 .header-right {gap:8px;min-width:0;}

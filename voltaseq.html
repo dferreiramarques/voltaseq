@@ -1,0 +1,2542 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoltaSeq — Loop Sequencer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+        --bg-main: #0f1419;
+        --bg-panel: #1a202c;
+        --bg-control: #252f3f;
+        --bg-lighter: #2d3748;
+        --bg-roll: #11161f;
+        --border: #334155;
+        --border-soft: #1e293b;
+        --text-primary: #f8fafc;
+        --text-secondary: #94a3b8;
+        --accent: #6366f1;
+        --accent-alt: #818cf8;
+        --accent-dark: #4f46e5;
+        --warning: #f59e0b;
+        --danger: #ef4444;
+        --success: #10b981;
+        --row-h: 14px;
+    }
+
+    html, body {
+        width: 100%; height: 100%;
+        background: var(--bg-main);
+        color: var(--text-primary);
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        overflow: hidden;
+        font-size: 12px;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    }
+
+    /* Mono only for numbers / code / values */
+    input[type="number"], .pos-display, .log-time, .log-raw, .log-data, .status-val,
+    .pkey, .bar-tick, .ctrl-label { font-family: 'JetBrains Mono', 'Courier New', monospace; }
+
+    .container { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    /* ════ HEADER ════ */
+    .header {
+        background: var(--bg-panel);
+        border-bottom: 1px solid var(--border);
+        padding: 12px 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+        transition: background 0.2s, border-color 0.2s;
+    }
+    .header h1 {
+        font-size: 18px; letter-spacing: -0.5px;
+        color: var(--text-primary); font-weight: 700;
+    }
+    .header h1 span { color: var(--accent); }
+    .header.recording {
+        background: rgba(239, 68, 68, 0.12);
+        border-bottom-color: var(--danger);
+        animation: recpulse 1.1s infinite;
+    }
+    @keyframes recpulse {
+        0%,100% { box-shadow: inset 0 0 0 0 rgba(239,68,68,0); }
+        50% { box-shadow: inset 0 0 60px 0 rgba(239,68,68,0.18); }
+    }
+    .header-right { display: flex; align-items: center; gap: 18px; }
+    .midi-status { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-secondary); }
+    .midi-status.connected { color: var(--accent); }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+    .status-dot.connected { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .midi-activity { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: background 0.05s; }
+    .midi-activity.active { background: var(--accent-alt); box-shadow: 0 0 8px var(--accent-alt); }
+
+    /* ════ MAIN ════ */
+    .main { display: flex; flex: 1; overflow: hidden; min-height: 0; }
+
+    /* ════ SIDEBAR ════ */
+    .sidebar {
+        width: 250px; min-width: 250px;
+        background: var(--bg-panel);
+        border-right: 1px solid var(--border);
+        overflow-y: auto; display: flex; flex-direction: column;
+    }
+    .section { padding: 12px 14px; border-bottom: 1px solid var(--border-soft); }
+    .section-title {
+        font-size: 10px; color: var(--accent); text-transform: uppercase;
+        letter-spacing: 1.5px; margin-bottom: 10px; font-weight: 700;
+    }
+    .ctrl { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+    .ctrl-label { font-size: 9px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+    .ctrl-row { display: flex; gap: 8px; }
+    .ctrl-row .ctrl { flex: 1; margin-bottom: 0; }
+
+    input[type="number"], input[type="text"], select {
+        background: var(--bg-control); border: 1px solid var(--border);
+        color: var(--text-primary); padding: 6px 8px; font-family: inherit;
+        font-size: 11px; border-radius: 3px; width: 100%;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    select { cursor: pointer; }
+    input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 6px rgba(99,102,241,0.3); }
+
+    .btn-row { display: flex; gap: 6px; }
+    .transport-btns { display: flex; gap: 6px; margin-top: 8px; }
+    .transport-btns button { flex: 1; padding: 11px 6px; font-size: 12px; }
+    button {
+        flex: 1; padding: 8px 10px; background: var(--bg-control);
+        border: 1px solid var(--border); color: var(--text-primary);
+        cursor: pointer; font-size: 12px; letter-spacing: 0;
+        border-radius: 6px; transition: all 0.15s ease; font-weight: 500;
+        font-family: inherit;
+    }
+    button:hover { background: var(--bg-lighter); border-color: var(--accent); color: var(--text-primary); }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button:disabled:hover { background: var(--bg-control); border-color: var(--border); color: var(--text-primary); transform: none; }
+    button.danger { background: var(--bg-control); border-color: var(--border); color: var(--danger); }
+    button.danger:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+    #recBtn.armed { border-color: var(--danger); color: var(--danger); }
+    #recBtn.recording { background: var(--danger); color: #fff; border-color: var(--danger); }
+    #playBtn.playing { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-row .danger { font-size: 12px; }
+
+    .tracks-list { display: flex; flex-direction: column; }
+    .track-item {
+        padding: 8px 10px; background: var(--bg-control); margin: 5px 0;
+        border: 1px solid var(--border); border-radius: 3px; cursor: pointer;
+        transition: all 0.15s; display: flex; align-items: center; gap: 8px;
+    }
+    .track-item:hover { border-color: var(--accent); }
+    .track-item.active { background: rgba(99,102,241,0.12); border-color: var(--accent); }
+    .track-color { width: 4px; height: 28px; border-radius: 2px; flex-shrink: 0; }
+    .track-meta { flex: 1; min-width: 0; }
+    .track-name { font-size: 11px; }
+    .track-info { font-size: 9px; color: var(--text-secondary); margin-top: 2px; }
+    .track-mute {
+        width: 22px; height: 22px; flex: none; padding: 0; font-size: 9px;
+        background: var(--bg-main); border: 1px solid var(--border);
+    }
+    .track-mute.muted { background: var(--warning); color: var(--bg-main); border-color: var(--warning); }
+
+    .toggle-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .toggle-row input { width: auto; accent-color: var(--accent); }
+    .toggle-row label { font-size: 10px; color: var(--text-secondary); cursor: pointer; }
+
+    /* ════ EDITOR ════ */
+    .editor { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+    .toolbar {
+        background: var(--bg-panel); border-bottom: 1px solid var(--border);
+        padding: 8px 14px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+    }
+    .tb-group { display: flex; align-items: center; gap: 6px; }
+    .tb-label { font-size: 9px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+    .toolbar button { flex: none; padding: 6px 10px; }
+    .toolbar-select { width: auto; padding: 6px 8px; font-size: 11px; }
+
+    /* tool selector (segmented control, Spliiice-style) */
+    .tool-select { display: flex; gap: 4px; background: var(--bg-control); padding: 4px; border-radius: 8px; }
+    .tool-btn {
+        flex: none; width: 38px; height: 32px; padding: 0; border-radius: 6px;
+        background: transparent; border: 1px solid transparent; color: var(--text-secondary);
+        display: flex; align-items: center; justify-content: center;
+    }
+    .tool-btn svg { width: 17px; height: 17px; display: block; }
+    .tool-btn:hover { background: var(--bg-lighter); color: var(--text-primary); border-color: transparent; transform: none; }
+    .tool-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .tool-btn.active.eraser { background: var(--warning); border-color: var(--warning); color: #1a202c; }
+
+    /* eraser mode: roll cursor + note hover affordance */
+    .roll.eraser-mode { cursor: cell; }
+    .roll.eraser-mode .note-block:hover {
+        filter: none; outline: 2px solid var(--danger); outline-offset: -1px;
+        box-shadow: 0 0 10px var(--danger); opacity: 0.6;
+    }
+    .pos-display {
+        font-size: 13px; color: var(--accent); font-weight: 700;
+        background: var(--bg-main); padding: 5px 12px; border-radius: 3px;
+        border: 1px solid var(--border); letter-spacing: 1px; min-width: 90px; text-align: center;
+    }
+
+    /* ════ PIANO ROLL ════ */
+    .roll-wrap { flex: 1; display: flex; overflow: hidden; min-height: 0; }
+    .keys-view { width: 54px; min-width: 54px; background: var(--bg-control); border-right: 1px solid var(--border); overflow: hidden; }
+    .keys-inner { position: relative; }
+    .pkey {
+        height: var(--row-h); border-bottom: 1px solid var(--border-soft);
+        display: flex; align-items: center; justify-content: flex-end; padding-right: 5px;
+        font-size: 7px; color: var(--text-secondary); user-select: none;
+    }
+    .pkey.black { background: rgba(0,0,0,0.35); color: #64748b; }
+    .pkey.c-note { color: var(--accent); font-weight: 700; }
+
+    .roll-col { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .ruler-view { height: 22px; min-height: 22px; background: var(--bg-control); border-bottom: 1px solid var(--border); overflow: hidden; position: relative; }
+    .ruler-inner { position: relative; height: 100%; }
+    .bar-tick {
+        position: absolute; top: 0; height: 100%; border-left: 1px solid var(--border);
+        font-size: 9px; color: var(--text-secondary); padding-left: 4px;
+        display: flex; align-items: center; font-weight: 700;
+    }
+    .bar-tick.beat { border-left-color: var(--border-soft); color: #64748b; font-weight: 400; }
+
+    .roll { flex: 1; overflow: auto; position: relative; background: var(--bg-roll); cursor: crosshair; }
+    .roll-inner { position: relative; }
+    .roll-grid { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
+    .add-bars {
+        position: absolute; top: 8px; width: 156px; z-index: 8;
+        background: var(--bg-panel); border: 1px solid var(--border); border-radius: 5px;
+        padding: 8px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .ab-label { font-size: 8px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+    .ab-row { display: flex; gap: 3px; }
+    .ab-btn { flex: 1; padding: 7px 2px; font-size: 9px; }
+    .ab-btn.copy { background: rgba(255,163,0,0.12); border-color: #FFA300; color: #FFA300; }
+    .ab-btn.copy:hover:not(:disabled) { background: #FFA300; color: var(--bg-main); border-color: #FFA300; }
+    .ab-btn:disabled { opacity: 0.28; cursor: not-allowed; }
+    .ab-btn:disabled:hover { background: rgba(255,163,0,0.12); color: #FFA300; }
+    .note-block {
+        position: absolute; border-radius: 2px; cursor: move; user-select: none;
+        box-shadow: 0 0 4px rgba(0,0,0,0.4); overflow: hidden;
+        transition: filter 0.05s; box-sizing: border-box;
+        border: 1px solid rgba(255,255,255,0.22);
+    }
+    .note-block.selected { outline: 2px solid #fff; outline-offset: -1px; z-index: 5; }
+    .note-block.playing { filter: brightness(1.8); box-shadow: 0 0 12px currentColor; }
+    .resize-h { position: absolute; right: 0; top: 0; width: 5px; height: 100%; cursor: ew-resize; background: rgba(255,255,255,0.2); }
+    .resize-h:hover { background: rgba(255,255,255,0.5); }
+
+    .playhead {
+        position: absolute; top: 0; width: 2px; background: var(--accent-alt);
+        box-shadow: 0 0 8px var(--accent-alt); z-index: 10; pointer-events: none;
+        left: 0; display: none;
+    }
+    .playhead.active { display: block; }
+
+    /* ════ VELOCITY LANE ════ */
+    .velocity-lane { height: 76px; min-height: 76px; flex: none; display: flex; background: var(--bg-panel); border-top: 1px solid var(--border); }
+    .vel-label {
+        width: 54px; min-width: 54px; background: var(--bg-control); border-right: 1px solid var(--border);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 9px; font-weight: 700; letter-spacing: 1px; color: var(--text-secondary); text-transform: uppercase;
+    }
+    .vel-view { flex: 1; overflow: hidden; position: relative; }
+    .vel-inner { position: relative; height: 100%; }
+    .vel-marker { position: absolute; bottom: 8px; width: 0; }
+    .vel-stem { position: absolute; bottom: 0; left: -1px; width: 2px; background: currentColor; opacity: 0.5; }
+    .vel-head {
+        position: absolute; left: -5px; width: 10px; height: 10px; border-radius: 50%;
+        background: currentColor; cursor: ns-resize; box-shadow: 0 0 4px rgba(0,0,0,0.5);
+        border: 1px solid rgba(255,255,255,0.3);
+    }
+    .vel-head:hover { filter: brightness(1.4); transform: scale(1.25); }
+    .vel-marker.selected .vel-head { outline: 2px solid #fff; outline-offset: 1px; }
+    .vel-baseline { position: absolute; bottom: 8px; left: 0; right: 0; height: 1px; background: var(--border-soft); }
+    .monitor {
+        background: var(--bg-panel);
+        border-top: 1px solid var(--border); display: flex; flex-direction: column; flex: none;
+        transition: height 0.18s ease; overflow: hidden;
+    }
+    .monitor.collapsed { height: 62px; }
+    .monitor.expanded { height: 180px; }
+    .monitor-head {
+        padding: 6px 14px; display: flex; align-items: center; justify-content: space-between;
+        border-bottom: 1px solid var(--border-soft); flex: none;
+    }
+    .monitor-title { font-size: 10px; color: var(--accent-alt); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; }
+    .mon-btn { flex: none; padding: 4px 10px; font-size: 9px; }
+    .monitor-log { padding: 4px 14px; font-size: 11px; line-height: 1.5; }
+    .monitor.collapsed .monitor-log { overflow: hidden; flex: none; height: 26px; }
+    .monitor.expanded .monitor-log { overflow-y: auto; flex: 1; }
+    .log-line { display: flex; gap: 10px; white-space: nowrap; }
+    .log-time { color: #64748b; min-width: 64px; }
+    .log-type { min-width: 70px; font-weight: 700; }
+    .log-type.on { color: var(--accent); }
+    .log-type.off { color: var(--text-secondary); }
+    .log-type.cc { color: var(--accent-alt); }
+    .log-type.other { color: var(--warning); }
+    .log-data { color: var(--text-primary); }
+    .log-raw { color: #64748b; margin-left: auto; }
+    .log-empty { color: var(--text-secondary); font-style: italic; padding: 2px 0; }
+
+    /* ════ STATUS BAR ════ */
+    .status-bar {
+        background: var(--bg-panel); border-top: 1px solid var(--border); flex: none;
+        padding: 6px 14px; display: flex; justify-content: space-between;
+        align-items: center; font-size: 9px; color: var(--text-secondary);
+    }
+    .status-info { display: flex; gap: 20px; }
+    .status-val { color: var(--accent); font-weight: 700; }
+
+    /* ════ INSTRUMENT TRACKS ════ */
+    .add-wrap { position: relative; }
+    .add-menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 6px; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 2px; }
+    .add-menu[hidden] { display: none; }
+    .add-menu button { flex: none; text-align: left; border-color: transparent; background: transparent; padding: 7px 9px; display: flex; flex-direction: column; gap: 1px; }
+    .add-menu button small { font-size: 9px; color: var(--text-secondary); font-weight: 400; }
+    .add-menu button:hover { background: var(--bg-lighter); border-color: var(--accent); }
+    .inst-badge { font-size: 8px; font-weight: 700; letter-spacing: 0.5px; padding: 1px 5px; border-radius: 3px; background: var(--bg-main); color: var(--text-secondary); border: 1px solid var(--border); margin-left: 6px; vertical-align: 1px; }
+    .inst-line { font-size: 11px; color: var(--text-primary); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .inst-line a { color: var(--text-secondary); font-size: 9px; cursor: pointer; text-decoration: underline; }
+    .inst-panel { flex: 1; min-height: 0; overflow: auto; background: var(--bg-roll); }
+    .inst-panel[hidden], .roll-wrap[hidden], .velocity-lane[hidden], .roll-only[hidden], .ctrl-row[hidden], .tb-group[hidden] { display: none !important; }
+    .vs-busy { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(15,20,25,0.72); backdrop-filter: blur(2px); }
+    .vs-busy[hidden] { display: none; }
+    .vs-busy-card { background: var(--bg-panel); border: 1px solid var(--accent); border-radius: 8px; padding: 18px 26px; min-width: 320px; text-align: center; box-shadow: 0 12px 40px rgba(0,0,0,0.6); }
+    .vs-busy-t { font-size: 14px; font-weight: 600; }
+    .vs-busy-s { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--text-secondary); margin-top: 6px; min-height: 1.2em; }
+    .vs-busy-bar { height: 3px; background: var(--bg-control); border-radius: 2px; overflow: hidden; margin-top: 12px; }
+    .vs-busy-bar i { display: block; height: 100%; width: 30%; background: var(--accent); animation: vsbusy 1s ease-in-out infinite alternate; }
+    @keyframes vsbusy { from { margin-left: 0; } to { margin-left: 70%; } }
+    .vs-toast { position: fixed; left: 50%; bottom: 46px; transform: translateX(-50%); background: var(--bg-lighter); border: 1px solid var(--accent); color: var(--text-primary); padding: 8px 14px; border-radius: 6px; font-size: 12px; z-index: 101; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+    .vs-toast.show { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { .vs-busy-bar i { animation: none; width: 100%; } }
+
+    /* ════ SETTINGS ════ */
+    .settings-btn { flex: none; padding: 6px 12px; font-size: 11px; }
+    .vs-modal { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(15,20,25,0.7); }
+    .vs-modal[hidden] { display: none; }
+    .vs-modal-card { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; width: min(520px, 92vw); max-height: 86vh; overflow: auto; box-shadow: 0 16px 48px rgba(0,0,0,0.6); }
+    .vs-modal-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
+    .vs-modal-head h2 { font-size: 14px; font-weight: 700; }
+    .vs-modal-head button { flex: none; padding: 4px 10px; }
+    .vs-modal-body { padding: 14px 18px 18px; }
+    .set-title { font-size: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 700; margin-bottom: 4px; }
+    .set-help { font-size: 11px; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.5; }
+    .set-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-soft); }
+    .set-row:last-child { border-bottom: 0; }
+    .set-meta { flex: 1; min-width: 0; }
+    .set-name { font-size: 12px; font-weight: 600; }
+    .set-hint { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+    .set-use { font-size: 10px; color: var(--warning); margin-top: 2px; }
+    .switch { flex: none; position: relative; width: 38px; height: 22px; padding: 0; border-radius: 11px; background: var(--bg-control); border: 1px solid var(--border); }
+    .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-secondary); transition: left 0.15s, background 0.15s; }
+    .switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+    .switch[aria-checked="true"]::after { left: 18px; background: #fff; }
+    .switch:disabled { opacity: 0.5; }
+    .switch:hover { background: var(--bg-lighter); }
+    .switch[aria-checked="true"]:hover { background: var(--accent-alt); }
+    @media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } }
+
+
+    /* ════════════════════════════════════════════════════════════════════
+       DESIGN SYSTEM — Ableton Live DS (github.com/rengwu/ableton-live-ds),
+       applied with VoltaSeq's own palette. Density over whitespace, flat and
+       square except what you grab, colour = information, two-tier depth,
+       1px dividers instead of gaps, Title Case, restrained motion.
+       ════════════════════════════════════════════════════════════════════ */
+    :root {
+        /* tokens (DS structure, VoltaSeq colours) */
+        --canvas: var(--bg-panel);          /* structural layer: header, sidebar, toolbar */
+        --canvas-raised: var(--bg-control);
+        --module: var(--bg-roll);           /* operating layer: roll, instrument panels */
+        --field: var(--bg-main);
+        --on: var(--accent);                /* active / selected */
+        --edit: var(--accent-alt);          /* editing / playhead */
+        --rec: var(--danger);               /* record */
+        --play: var(--success);             /* transport playing */
+        --hold: var(--warning);             /* mute / hold */
+        --font-ui: "IBM Plex Sans", "SF Pro Text", system-ui, sans-serif;
+        --font-mono: "IBM Plex Mono", "SF Mono", ui-monospace, monospace;
+        --text-micro: 9px; --text-label: 11px; --text-body: 12px; --text-section: 13px; --text-title: 15px;
+        --space-1: 2px; --space-2: 4px; --space-3: 6px; --space-4: 8px; --space-5: 12px;
+        --control-h: 20px; --control-h-lg: 24px; --list-row-h: 26px;
+        --radius-sm: 2px; --radius-pill: 3px;
+        --shadow-popover: 0 4px 14px rgba(0,0,0,0.45);
+        --shadow-dialog: 0 12px 48px rgba(0,0,0,0.55);
+        --ease-ui: cubic-bezier(0.2, 0, 0.2, 1);
+        --dur-instant: 60ms; --dur-fast: 120ms;
+    }
+    html, body { font-family: var(--font-ui); font-size: var(--text-label); font-feature-settings: normal; letter-spacing: 0; }
+    input[type="number"], .pos-display, .log-time, .log-raw, .log-data, .status-val, .pkey, .bar-tick, .inst-badge, .vs-busy-s {
+        font-family: var(--font-mono); font-feature-settings: "tnum" 1, "lnum" 1;
+    }
+    :focus-visible { outline: 1px solid var(--edit); outline-offset: 1px; }
+    svg.g { width: 10px; height: 10px; fill: currentColor; flex: none; }
+    svg.g.chev { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* header: compact transport chrome */
+    .header { padding: 0 var(--space-5); height: 34px; box-shadow: none; transition: background var(--dur-fast) var(--ease-ui); }
+    .header h1 { font: 600 var(--text-section)/1 var(--font-ui); letter-spacing: 0; display: flex; align-items: center; gap: var(--space-3); }
+    .header h1 .logo { width: 11px; height: 11px; fill: var(--on); }
+    .header.recording { background: color-mix(in srgb, var(--rec) 16%, var(--canvas)); animation: none; }
+    .header-right { gap: var(--space-5); }
+    .midi-status { font-size: var(--text-label); gap: var(--space-3); }
+    .status-dot.connected, .midi-activity.active { box-shadow: none; }
+
+    /* sidebar */
+    .sidebar { width: 236px; min-width: 236px; }
+    .section { padding: var(--space-4) var(--space-5) var(--space-5); border-bottom: 1px solid var(--border); }
+    .section-title { font: 600 var(--text-body)/1.2 var(--font-ui); color: var(--text-primary); text-transform: none; letter-spacing: 0; margin-bottom: var(--space-4); }
+    .ctrl { gap: var(--space-1); margin-bottom: var(--space-3); }
+    .ctrl-label { font: 400 var(--text-label)/1.2 var(--font-ui); text-transform: none; letter-spacing: 0; color: var(--text-secondary); }
+    .ctrl-row { gap: var(--space-3); }
+
+    /* fields: square, flat, field-height */
+    input[type="number"]:where(:not(.inst-panel *)), input[type="text"]:where(:not(.inst-panel *)), select:where(:not(.inst-panel *)) {
+        height: var(--control-h-lg); padding: 0 var(--space-3); border-radius: 0; background: var(--field);
+        border: 1px solid var(--border); font-size: var(--text-label); transition: border-color var(--dur-instant) var(--ease-ui);
+    }
+    input:where(:not(.inst-panel *)):focus, select:where(:not(.inst-panel *)):focus { border-color: var(--on); box-shadow: none; }
+    input[type="checkbox"] { accent-color: var(--on); }
+
+    /* buttons: flat, barely rounded, hover only lightens, state = fill */
+    button:where(:not(.inst-panel *)) {
+        height: var(--control-h-lg); padding: 0 10px; border-radius: var(--radius-sm);
+        font: 500 var(--text-label)/1 var(--font-ui); letter-spacing: 0;
+        background: var(--canvas-raised); border: 1px solid rgba(0,0,0,0.35); color: var(--text-primary);
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        transition: background var(--dur-instant) var(--ease-ui), color var(--dur-instant) var(--ease-ui);
+    }
+    button:where(:not(.inst-panel *)):hover { background: var(--bg-lighter); border-color: rgba(0,0,0,0.35); }
+    button:where(:not(.inst-panel *)):active { transform: none; }
+    button:where(:not(.inst-panel *)):disabled { opacity: 0.4; }
+    button:where(:not(.inst-panel *)):disabled:hover { background: var(--canvas-raised); border-color: rgba(0,0,0,0.35); }
+    button.danger { color: var(--rec); }
+    button.danger:hover { background: var(--rec); color: #fff; border-color: rgba(0,0,0,0.35); }
+    .transport-btns { gap: var(--space-2); margin-top: var(--space-3); }
+    .transport-btns button { height: 28px; padding: 0 6px; font-size: var(--text-label); }
+    #recBtn.armed { color: var(--rec); border-color: var(--rec); }
+    #recBtn.recording { background: var(--rec); color: #fff; border-color: rgba(0,0,0,0.35); }
+    #playBtn.playing { background: var(--play); color: #04140e; border-color: rgba(0,0,0,0.35); }
+    .toggle-row { margin-top: var(--space-3); gap: var(--space-3); }
+    .toggle-row label { font-size: var(--text-label); }
+
+    /* tracks: a dense list, rows butt with 1px dividers; selected row = solid fill */
+    .add-wrap button { width: 100%; }
+    .tracks-list { margin-top: var(--space-4); border-top: 1px solid var(--border); }
+    .track-item {
+        margin: 0; padding: 0 var(--space-3) 0 0; min-height: var(--list-row-h); gap: var(--space-3);
+        border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent;
+        transition: background var(--dur-instant) var(--ease-ui);
+    }
+    .track-item:hover { background: rgba(255,255,255,0.04); border-color: var(--border); }
+    .track-item.active { background: var(--accent-dark); border-color: var(--border); }
+    .track-item.active .track-info { color: rgba(255,255,255,0.75); }
+    .track-color { width: 3px; height: auto; align-self: stretch; border-radius: 0; }
+    .track-meta { padding: var(--space-2) 0; }
+    .track-name { font-size: var(--text-label); font-weight: 500; }
+    .track-info { font-size: var(--text-micro); margin-top: 1px; }
+    .track-mute { width: 18px; height: 18px; font-size: var(--text-micro); border-radius: var(--radius-sm); background: var(--field); }
+    .track-mute.muted { background: var(--hold); color: #241a02; border-color: rgba(0,0,0,0.35); }
+    .inst-badge { font-size: var(--text-micro); font-weight: 500; letter-spacing: 0; border-radius: var(--radius-sm); padding: 0 4px; margin-left: 5px; }
+    .track-item.active .inst-badge { background: rgba(0,0,0,0.25); border-color: transparent; color: #fff; }
+    .inst-line { font-size: var(--text-label); font-weight: 500; }
+    .inst-line a { font-size: var(--text-label); }
+
+    /* add menu & toasts: the only floating layers, one soft drop */
+    .add-menu { border-radius: var(--radius-sm); padding: var(--space-1) 0; box-shadow: var(--shadow-popover); gap: 0; }
+    .add-menu button { height: auto; min-height: var(--list-row-h); padding: var(--space-2) var(--space-4); border: 0; border-radius: 0; align-items: flex-start; }
+    .add-menu button:hover { background: var(--accent-dark); border: 0; }
+    .add-menu button small { font-size: var(--text-micro); }
+    .add-menu button:hover small { color: rgba(255,255,255,0.75); }
+    .vs-toast { border-radius: var(--radius-sm); border: 1px solid var(--border); box-shadow: var(--shadow-popover); font-size: var(--text-label); transition: opacity var(--dur-fast) var(--ease-ui); }
+
+    /* toolbar */
+    .toolbar { padding: var(--space-2) var(--space-4); gap: var(--space-4); min-height: 34px; }
+    .tb-group { gap: var(--space-2); }
+    .tb-label { font: 400 var(--text-label)/1 var(--font-ui); text-transform: none; letter-spacing: 0; }
+    .toolbar button { padding: 0 var(--space-4); }
+    .toolbar-select { height: var(--control-h-lg); padding: 0 var(--space-3); }
+    .tool-select { gap: 1px; padding: 1px; border-radius: var(--radius-pill); background: var(--field); border: 1px solid var(--border); }
+    .tool-btn { width: 28px; height: 20px; border-radius: var(--radius-pill); border: 0; }
+    .tool-btn svg { width: 13px; height: 13px; }
+    .tool-btn:hover { background: var(--bg-lighter); }
+    .tool-btn.active { background: var(--on); border: 0; }
+    .tool-btn.active.eraser { background: var(--hold); color: #241a02; }
+    .pos-display { font-size: var(--text-body); font-weight: 500; letter-spacing: 0; padding: 0 var(--space-4); height: var(--control-h-lg); display: flex; align-items: center; justify-content: center; border-radius: 0; color: var(--edit); }
+
+    /* piano roll: flat */
+    .keys-view, .vel-label { width: 48px; min-width: 48px; }
+    .pkey { font-size: 8px; }
+    .ruler-view { height: 20px; min-height: 20px; }
+    .bar-tick { font-size: var(--text-micro); font-weight: 500; }
+    .note-block { border-radius: 1px; box-shadow: none; border: 1px solid rgba(0,0,0,0.35); transition: none; }
+    .note-block.playing { filter: brightness(1.45); box-shadow: none; }
+    .playhead { width: 1px; background: var(--edit); box-shadow: none; }
+    .add-bars { border-radius: 0; padding: var(--space-3); box-shadow: none; }
+    .ab-label { text-transform: none; letter-spacing: 0; font-size: var(--text-micro); }
+    .ab-btn { height: var(--control-h); padding: 0 2px; font-size: var(--text-micro); }
+    .velocity-lane { height: 64px; min-height: 64px; }
+    .vel-label { font: 500 var(--text-label)/1 var(--font-ui); letter-spacing: 0; text-transform: none; }
+    .vel-head { box-shadow: none; border: 1px solid rgba(0,0,0,0.35); }
+    .vel-head:hover { transform: none; filter: brightness(1.25); }
+
+    /* monitor & status bar */
+    .monitor { transition: height var(--dur-fast) var(--ease-ui); }
+    .monitor.collapsed { height: 52px; }
+    .monitor-head { padding: var(--space-2) var(--space-4); }
+    .monitor-title { font: 600 var(--text-body)/1 var(--font-ui); color: var(--text-primary); text-transform: none; letter-spacing: 0; }
+    .mon-btn { height: var(--control-h); font-size: var(--text-label); }
+    .monitor-log { padding: var(--space-2) var(--space-4); font-size: var(--text-label); }
+    .log-type { font-weight: 500; }
+    .status-bar { padding: 0 var(--space-4); height: 24px; font-size: var(--text-label); }
+    .status-val { font-weight: 500; }
+
+    /* dialogs: square, one drop shadow, no blur */
+    .vs-busy { backdrop-filter: none; }
+    .vs-busy-card { border-radius: 0; border: 1px solid var(--border); box-shadow: var(--shadow-dialog); padding: var(--space-5) var(--space-6, 16px); }
+    .vs-busy-t { font: 600 var(--text-title)/1.25 var(--font-ui); }
+    .vs-busy-bar { border-radius: 0; height: 2px; }
+    .vs-busy-bar i { background: var(--edit); }
+    .vs-modal-card { border-radius: 0; box-shadow: var(--shadow-dialog); }
+    .vs-modal-head { padding: var(--space-4) var(--space-5); }
+    .vs-modal-head h2 { font: 600 var(--text-title)/1.2 var(--font-ui); }
+    .vs-modal-head button { width: 24px; padding: 0; }
+    .vs-modal-body { padding: var(--space-4) var(--space-5) var(--space-5); }
+    .set-title { font: 600 var(--text-body)/1.2 var(--font-ui); color: var(--text-primary); text-transform: none; letter-spacing: 0; }
+    .set-help { font-size: var(--text-label); }
+    .set-row { padding: var(--space-3) 0; border-bottom-color: var(--border); }
+    .set-name { font-size: var(--text-label); font-weight: 500; }
+    .set-hint, .set-use { font-size: var(--text-micro); }
+    .switch { width: 32px; height: 16px; border-radius: var(--radius-pill); }
+    .switch::after { width: 12px; height: 12px; top: 1px; left: 1px; border-radius: 2px; transition: left var(--dur-fast) var(--ease-ui); }
+    .switch[aria-checked="true"]::after { left: 17px; }
+    .settings-btn { height: var(--control-h-lg); }
+    .ctx-menu { position: fixed; z-index: 95; min-width: 150px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--shadow-popover); padding: var(--space-1) 0; }
+    .ctx-menu[hidden] { display: none; }
+    .ctx-menu button { display: flex; width: 100%; justify-content: flex-start; height: var(--list-row-h); padding: 0 var(--space-4); border: 0; border-radius: 0; background: transparent; font-weight: 400; }
+    .ctx-menu button:hover { background: var(--accent-dark); }
+    .ctx-menu button.danger:hover { background: var(--rec); color: #fff; }
+    .ctx-menu hr { border: 0; border-top: 1px solid var(--border); margin: var(--space-1) 0; }
+    #deleteTrack { width: 100%; }
+
+    /* ════ LAYOUT: top bar · tracks | editor · track details | transport ════ */
+    .header h1 { margin-right: auto; }
+    .header-right { flex: 1; justify-content: flex-end; }
+    .file-btns { display: flex; gap: var(--space-2); margin-right: auto; margin-left: var(--space-6, 16px); }
+    .file-btns button, .settings-btn { flex: none; }
+    .sidebar { width: 236px; min-width: 236px; }
+    .tracks-section { border-bottom: 0; }
+    .tracks-list { margin-top: 0; }
+    .add-track-row {
+        width: 100%; justify-content: flex-start; height: var(--list-row-h); margin-top: var(--space-2);
+        background: transparent; border: 1px dashed var(--border); border-radius: 0; color: var(--text-secondary); font-weight: 400;
+    }
+    .add-track-row:hover { background: rgba(255,255,255,0.04); color: var(--text-primary); border: 1px dashed var(--text-secondary); }
+    .add-menu { top: calc(100% + 2px); }
+    .bottom-row { display: grid; grid-template-columns: 1fr 1fr; flex: none; background: var(--canvas); border-top: 1px solid var(--border); }
+    .bottom-row .section { border-bottom: 0; padding: var(--space-4) var(--space-5); }
+    .bottom-row .panel-details { border-right: 1px solid var(--border); }
+    .details-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); align-items: start; }
+    .details-col .ctrl:last-child, .details-col .ctrl-row:last-child { margin-bottom: 0; }
+    .panel-transport .transport-btns { margin-top: var(--space-4); }
+    .panel-transport .toggle-row:first-of-type { margin-top: var(--space-4); }
+    .panel-details .btn-row { margin-top: var(--space-4); }
+    @media (max-width: 1100px) { .details-grid { grid-template-columns: 1fr; gap: var(--space-3); } }
+
+    /* ════ LAYOUT v2: full-height track column · lighter note/instrument area ════ */
+    .main { min-height: 0; }
+    .workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .workspace .editor { min-height: 0; }
+    .bottom-row { grid-template-columns: 3fr 2fr; }
+    .sidebar { background: #1b1f29; }
+    .bottom-row { background: #1b1f29; }
+    /* the editing area (piano roll, velocity, monitor, instrument panels) sits on a lighter slate */
+    .editor {
+        --bg-panel: #2a303c; --bg-roll: #262b37; --bg-control: #313847; --bg-lighter: #3a4252;
+        --border: #404858; --border-soft: #313847; --bg-main: #1f242e;
+        background: var(--bg-roll);
+    }
+    .editor .pkey.black { background: rgba(0,0,0,0.22); }
+    .editor .toolbar { border-bottom-color: var(--border); }
+
+    /* collapsible track column */
+    .sidebar { transition: width var(--dur-fast) var(--ease-ui), min-width var(--dur-fast) var(--ease-ui); }
+    .tracks-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
+    .tracks-head .section-title { margin-bottom: 0; }
+    .collapse-btn { width: 20px; height: 20px; padding: 0; flex: none; }
+    .track-short { display: none; }
+    .sidebar.collapsed { width: 52px; min-width: 52px; }
+    .sidebar.collapsed .tracks-section { padding: var(--space-3) var(--space-2); }
+    .sidebar.collapsed .tracks-head { justify-content: center; }
+    .sidebar.collapsed .tracks-head .section-title, .sidebar.collapsed .track-meta, .sidebar.collapsed .track-mute, .sidebar.collapsed .add-label { display: none; }
+    .sidebar.collapsed .track-item { padding: 0; justify-content: flex-start; }
+    .sidebar.collapsed .track-short { display: block; flex: 1; text-align: center; font: 500 var(--text-micro)/1 var(--font-mono); padding: 8px 0; color: var(--text-primary); }
+    .sidebar.collapsed .track-item.muted-row .track-short { opacity: 0.4; }
+    .sidebar.collapsed .add-track-row { justify-content: center; padding: 0; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+    /* ════ NOTE SCRIPTS: side panel beside the roll / instrument editor ════ */
+    .edit-body { flex: 1; display: flex; min-height: 0; min-width: 0; }
+    .edit-main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .script-panel { width: 320px; min-width: 320px; display: flex; flex-direction: column; min-height: 0; background: var(--bg-panel); border-left: 1px solid var(--border); }
+    .script-panel[hidden] { display: none; }
+    .sc-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); flex: none; }
+    .sc-title { font: 600 var(--text-body)/1 var(--font-ui); margin-right: auto; }
+    .sc-head select { width: auto; max-width: 150px; }
+    .sc-head button { flex: none; }
+    .sc-close { width: 24px; padding: 0; }
+    .sc-code {
+        flex: 1; min-height: 140px; resize: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0;
+        background: var(--bg-main); color: var(--text-primary); padding: var(--space-4);
+        font: 400 var(--text-label)/1.55 var(--font-mono); tab-size: 2; white-space: pre; overflow: auto;
+    }
+    .sc-code:focus { outline: none; box-shadow: inset 0 0 0 1px var(--on); }
+    .sc-params { flex: none; max-height: 40%; overflow-y: auto; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: var(--space-2); }
+    .sc-params:empty { display: none; }
+    .sc-param { display: grid; grid-template-columns: 76px 1fr 44px; align-items: center; gap: var(--space-3); min-height: var(--control-h-lg); }
+    .sc-param label { font-size: var(--text-label); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sc-param output { font: 400 var(--text-label)/1 var(--font-mono); font-feature-settings: "tnum" 1; text-align: right; color: var(--text-primary); }
+    .sc-param select { grid-column: 2 / 4; }
+    .sc-msg { flex: none; padding: var(--space-2) var(--space-4); font: 400 var(--text-label)/1.4 var(--font-mono); color: var(--text-secondary); min-height: 24px; white-space: pre-wrap; word-break: break-word; }
+    .sc-msg.err { color: var(--rec); }
+    .sc-foot { flex: none; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); }
+    .sc-foot .sc-live { display: flex; align-items: center; gap: var(--space-3); margin-right: auto; font-size: var(--text-label); color: var(--text-secondary); cursor: pointer; }
+    .sc-foot button:not(.switch) { flex: none; }
+    #scriptBtn[aria-pressed="true"] { background: var(--on); color: #fff; }
+    #scriptBtn.live::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--play); }
+    .note-ghost { position: absolute; border: 1px dashed currentColor; border-radius: 1px; pointer-events: none; z-index: 1; opacity: 0.85; box-sizing: border-box; }
+    .note-ghost.playing { background: currentColor; opacity: 0.6; }
+    .roll.live-script .note-block { opacity: 0.45; }
+
+    ::-webkit-scrollbar { width: 12px; height: 12px; }
+    ::-webkit-scrollbar-track { background: var(--bg-panel); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--bg-lighter); }
+</style>
+<link rel="stylesheet" href="studio.css">
+<meta name="description" content="VoltaSeq Studio. A compact multi-track MIDI loop sequencer, piano roll and hardware instrument workspace.">
+</head>
+<body>
+<div class="container">
+    <!-- HEADER -->
+    <div class="header" id="header">
+        <h1><svg class="logo" viewBox="0 0 10 10" aria-hidden="true"><rect x="2.2" y="2.2" width="5.6" height="5.6" transform="rotate(45 5 5)"/></svg>VoltaSeq</h1>
+        <div class="header-right">
+            <div class="file-btns"><button id="saveBtn">Save</button><button id="loadBtn">Load</button></div>
+            <button class="settings-btn" id="settingsBtn" aria-haspopup="dialog">Settings</button>
+            <div class="midi-status" id="midiStatus">
+                <span class="midi-activity" id="midiActivity"></span>
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">Waiting for MIDI</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="main">
+        <!-- SIDEBAR -->
+        <div class="sidebar">
+            <div class="section tracks-section">
+                <div class="tracks-head"><div class="section-title">Tracks</div><button id="collapseTracks" class="collapse-btn" aria-expanded="true" title="Collapse track list" aria-label="Collapse track list"><svg class="g chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M6.5 2l-3 3 3 3"/></svg></button></div>
+                <div class="tracks-list" id="tracksList"></div>
+                <div class="add-wrap"><button id="addTrack" class="add-track-row" aria-haspopup="true" aria-expanded="false"><svg class="g chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 2v6M2 5h6"/></svg><span class="add-label">Add Track</span></button>
+                    <div class="add-menu" id="addMenu" hidden role="menu"></div></div>
+            </div>
+        </div>
+
+        <div class="workspace">
+        <!-- EDITOR -->
+        <div class="editor">
+            <div class="toolbar">
+                <div class="pos-display" id="posDisplay">1 : 1</div>
+                <div class="tb-group roll-only">
+                    <span class="tb-label">Tool</span>
+                    <div class="tool-select">
+                        <button class="tool-btn active" id="toolPencil" title="Pencil — draw notes (P)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+                        </button>
+                        <button class="tool-btn eraser" id="toolEraser" title="Eraser — delete notes (E)">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16a2 2 0 0 1 0-2.83l9.17-9.17a2 2 0 0 1 2.83 0l5 5a2 2 0 0 1 0 2.83L13 18"/><path d="M8.5 8.5l7 7"/></svg>
+                        </button>
+                    </div>
+                </div>
+                <div class="tb-group roll-only">
+                    <span class="tb-label">Edit</span>
+                    <button id="quantSel">Quantize</button>
+                    <select id="quantize" class="toolbar-select" title="Quantize grid">
+                        <option value="0">Off</option>
+                        <option value="1">1/4</option>
+                        <option value="0.5">1/8</option>
+                        <option value="0.25" selected>1/16</option>
+                    </select>
+                    <button id="transUp" title="Transpose up" aria-label="Transpose up"><svg class="g chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 6.5l3-3 3 3"/></svg></button>
+                    <button id="transDown" title="Transpose down" aria-label="Transpose down"><svg class="g chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg></button>
+                </div>
+                <div class="tb-group" id="viewSwitch" hidden>
+                    <span class="tb-label">View</span>
+                    <div class="tool-select"><button class="tool-btn view-btn" data-v="notes" style="width:auto;padding:0 12px">Notes</button><button class="tool-btn view-btn" data-v="sound" style="width:auto;padding:0 12px">Sound</button></div>
+                </div>
+                <div class="tb-group">
+                    <button id="scriptBtn" aria-pressed="false" aria-controls="scriptPanel" title="Note script: transform this track's notes with JavaScript">Script</button>
+                </div>
+                <div class="tb-group">
+                    <button id="undoBtn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+                    <button id="redoBtn" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
+                </div>
+                <div style="flex:1"></div>
+                <div class="tb-group">
+                    <button id="clearTrack" class="danger">Clear Track</button>
+                </div>
+                <input type="file" id="projectFile" accept=".zip" style="display:none">
+            </div>
+
+            <div class="edit-body">
+            <div class="edit-main">
+            <div class="inst-panel" id="instPanel" hidden></div>
+            <div class="roll-wrap" id="rollWrap">
+                <div class="keys-view" id="keysView"><div class="keys-inner" id="keysInner"></div></div>
+                <div class="roll-col">
+                    <div class="ruler-view" id="rulerView"><div class="ruler-inner" id="rulerInner"></div></div>
+                    <div class="roll" id="roll">
+                        <div class="roll-inner" id="rollInner">
+                            <div class="roll-grid" id="rollGrid"></div>
+                            <div class="playhead" id="playhead"></div>
+                            <div class="add-bars" id="addBars"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VELOCITY LANE -->
+            <div class="velocity-lane" id="velLane">
+                <div class="vel-label">Vel</div>
+                <div class="vel-view" id="velView"><div class="vel-inner" id="velInner"></div></div>
+            </div>
+            </div>
+
+            <!-- NOTE SCRIPT -->
+            <aside class="script-panel" id="scriptPanel" hidden aria-label="Note script">
+                <div class="sc-head">
+                    <span class="sc-title">Script</span>
+                    <select id="scExample" title="Load an example script"><option value="">Examples…</option></select>
+                    <button class="sc-close" id="scClose" title="Close script panel" aria-label="Close script panel"><svg class="g chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5"/></svg></button>
+                </div>
+                <textarea class="sc-code" id="scCode" spellcheck="false" autocomplete="off" aria-label="Script code"></textarea>
+                <div class="sc-params" id="scParams"></div>
+                <div class="sc-msg" id="scMsg" role="status" aria-live="polite"></div>
+                <div class="sc-foot">
+                    <label class="sc-live" id="scLiveLbl"><button class="switch" role="switch" id="scLive" aria-checked="false" aria-labelledby="scLiveLbl"></button>Live</label>
+                    <button id="scRemove" title="Remove the script from this track">Remove</button>
+                    <button id="scApply" title="Replace the notes (or the selected notes) with the script's result · Ctrl+Enter">Apply</button>
+                </div>
+            </aside>
+            </div>
+
+            <!-- MIDI MONITOR -->
+            <div class="monitor collapsed" id="monitor">
+                <div class="monitor-head">
+                    <span class="monitor-title">MIDI Monitor</span>
+                    <div style="display:flex; gap:6px;">
+                        <button id="clearMon" class="mon-btn">Clear</button>
+                        <button id="monToggle" class="mon-btn">Expand</button>
+                    </div>
+                </div>
+                <div class="monitor-log" id="monLog">
+                    <div class="log-empty">No MIDI received yet. Play a key on your controller…</div>
+                </div>
+            </div>
+        </div>
+    <!-- TRACK DETAILS + TRANSPORT -->
+        <div class="bottom-row">
+            <div class="section panel-details">
+                <div class="section-title">Track Details</div>
+                <div class="details-grid">
+                    <div class="details-col">
+                    <div class="inst-line"><span id="trkInstName">MIDI (generic)</span><a id="trkAdvanced" hidden>show channel</a></div>
+                    <div class="ctrl">
+                        <div class="ctrl-label">MIDI Input</div>
+                        <select id="trkInput"><option value="">Omni (All)</option></select>
+                    </div>
+                    <div class="ctrl">
+                        <div class="ctrl-label">MIDI Output</div>
+                        <select id="trkOutput"><option value="">None (synth only)</option></select>
+                    </div>
+                    </div>
+                    <div class="details-col">
+                    <div class="ctrl-row" id="trkChanRow">
+                        <div class="ctrl">
+                            <div class="ctrl-label">Channel</div>
+                            <input type="number" id="trkChannel" min="1" max="16" value="1">
+                        </div>
+                        <div class="ctrl">
+                            <div class="ctrl-label">Velocity</div>
+                            <input type="number" id="trkVel" min="1" max="127" value="100">
+                        </div>
+                    </div>
+                    <div class="btn-row"><button id="deleteTrack" class="danger" title="Delete the selected track (Ctrl+Z to undo)">Delete Track</button></div>
+                    </div>
+                </div>
+            </div>
+            <div class="section panel-transport">
+                <div class="section-title">Transport</div>
+                <div class="details-grid">
+                    <div class="details-col">
+                    <div class="ctrl-row">
+                        <div class="ctrl">
+                            <div class="ctrl-label">BPM</div>
+                            <input type="number" id="bpm" min="40" max="300" value="120">
+                        </div>
+                        <div class="ctrl">
+                            <div class="ctrl-label">Loop (bars)</div>
+                            <input type="number" id="loopBarsInput" min="1" max="64" value="4">
+                        </div>
+                    </div>
+                    <div class="transport-btns">
+                        <button id="recBtn"><svg class="g" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4"/></svg>Rec</button>
+                        <button id="playBtn"><svg class="g" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z"/></svg>Play</button>
+                        <button id="stopBtn"><svg class="g" viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7"/></svg>Stop</button>
+                    </div>
+                    </div>
+                    <div class="details-col">
+                    <div class="ctrl">
+                        <div class="ctrl-label">Record Channel</div>
+                        <select id="recChannel">
+                            <option value="0">All Channels (Omni)</option>
+                        </select>
+                    </div>
+                    <div class="toggle-row">
+                        <input type="checkbox" id="precount">
+                        <label for="precount">Pre-count (1 bar before rec)</label>
+                    </div>
+                    <div class="toggle-row">
+                        <input type="checkbox" id="metronome">
+                        <label for="metronome">Metronome</label>
+                    </div>
+                    <div class="toggle-row">
+                        <input type="checkbox" id="audioPreview" checked>
+                        <label for="audioPreview" title="Plays in the browser only for tracks without a MIDI output; tracks with a device are heard on the device">Audio preview (no device)</label>
+                    </div>
+                    <div style="font-size:9px; color:var(--text-secondary); line-height:1.5;">
+                        Arm <b style="color:var(--danger)">Rec</b>, then <b style="color:var(--success)">Play</b> (or <b>Space</b>). Notes record live into the active track, looped.
+                    </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <div class="status-bar">
+        <div class="status-info">
+            <div>Track <span class="status-val" id="stTrack">Track 1</span></div>
+            <div>Notes <span class="status-val" id="stNotes">0</span></div>
+            <div>Selected <span class="status-val" id="stSel">0</span></div>
+            <div>Loop <span class="status-val" id="stLoop">4 bars</span></div>
+        </div>
+        <div style="font-size:9px;">VoltaSeq v2.6 · WebMIDI + WebAudio · instrument tracks · note scripts</div>
+    </div>
+</div>
+
+<div class="vs-busy" id="vsBusy" hidden><div class="vs-busy-card" role="status" aria-live="assertive"><div class="vs-busy-t" id="vsBusyT"></div><div class="vs-busy-s" id="vsBusyS"></div><div class="vs-busy-bar"><i></i></div></div></div>
+<div class="vs-toast" id="vsToast" role="status"></div>
+<div class="ctx-menu" id="trackMenu" role="menu" hidden></div>
+<div class="vs-modal" id="settingsModal" hidden>
+    <div class="vs-modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="vs-modal-head"><h2 id="settingsTitle">Settings</h2><button id="settingsClose" aria-label="Close settings"><svg class="g chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5"/></svg></button></div>
+        <div class="vs-modal-body">
+            <div class="set-title">Instruments</div>
+            <div class="set-help">Choose which instruments appear under Add Track. Turning one off only hides it from the menu: tracks and projects that already use it keep working.</div>
+            <div id="settingsInst"></div>
+        </div>
+    </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" onerror="console.warn('JSZip not loaded')"></script>
+<script>
+// ════════════════════════════════════════════════════════════════════════
+//  VoltaSeq — Loop Sequencer
+// ════════════════════════════════════════════════════════════════════════
+const ROW_H = 14;
+let PX_BEAT = 60;       // pixels per quarter-note beat
+const BEATS_BAR = 4;      // 4/4
+// Studio palette: balanced luminance for notes on dark editing surfaces.
+const PICO8 = ['#b7ed82','#7dc9dd','#c0a0e9','#e9bb6c','#ef9da7','#8fb3ed','#7ed6b1','#d9ab85'];
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const noteName = n => NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 1);
+
+// ── INSTRUMENTS ────────────────────────────────────────────────────────
+// Each track belongs to an instrument. "midi" is built in; the others are
+// separate files in instruments/, loaded the first time a track needs them.
+const INSTRUMENT_CATALOG = [
+    { id: 'midi', name: 'MIDI (generic)', hint: 'Piano roll, any MIDI device', file: null },
+    { id: 'td3',  name: 'Behringer TD-3', hint: 'Step sequencer, generator, pattern library', file: 'instruments/td3.js' },
+    { id: 'volca', name: 'KORG volca sample 2', hint: '10-part drum grid, part sounds, sample manager', file: 'instruments/volca.js' },
+    { id: 'craft', name: 'Modal CRAFTsynth 2.0', hint: 'Piano roll plus full sound editor and patch library', file: 'instruments/craft.js' },
+    { id: 'microfreak', name: 'Arturia MicroFreak', hint: 'Piano roll plus sound editor and preset recall', file: 'instruments/microfreak.js' },
+    { id: 'sidstation', name: 'Elektron SidStation', hint: 'Piano roll plus live sound editor, wavetables and patch dumps', file: 'instruments/sidstation.js' },
+];
+window.VoltaInstruments = window.VoltaInstruments || {};
+VoltaInstruments.midi = { id: 'midi', name: 'MIDI (generic)', short: 'MIDI', editor: 'roll', hideChannel: false };
+function loadInstrument(id) {
+    if (VoltaInstruments[id]) return Promise.resolve(VoltaInstruments[id]);
+    const entry = INSTRUMENT_CATALOG.find(c => c.id === id);
+    if (!entry || !entry.file) return Promise.reject(new Error('Unknown instrument: ' + id));
+    return new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = entry.file;
+        s.onload = () => VoltaInstruments[id] ? res(VoltaInstruments[id]) : rej(new Error(entry.file + ' did not register'));
+        s.onerror = () => rej(new Error('Could not load ' + entry.file));
+        document.head.appendChild(s);
+    });
+}
+
+// ── NOTE SCRIPTS ───────────────────────────────────────────────────────
+// A track can carry a JavaScript note script. It defines process(notes, p, ctx)
+// and returns the notes to play. "// @param" lines become controls:
+//   // @param name min max default [step]     → slider
+//   // @param name a|b|c                       → choice (first is the default)
+// Scripts run in a Web Worker with a time limit, so a broken script can't
+// freeze the sequencer.
+const SCRIPT_TIMEOUT_MS = 500;
+const SCRIPT_MAX_NOTES = 4096;
+const SCRIPT_WORKER_SRC = `
+const SCALES = {
+  major: [0,2,4,5,7,9,11], minor: [0,2,3,5,7,8,10], dorian: [0,2,3,5,7,9,10],
+  phrygian: [0,1,3,5,7,8,10], lydian: [0,2,4,6,7,9,11], mixolydian: [0,2,4,5,7,9,10],
+  harmonicMinor: [0,2,3,5,7,8,11], pentatonic: [0,2,4,7,9], minorPentatonic: [0,3,5,7,10],
+  blues: [0,3,5,6,7,10], chromatic: [0,1,2,3,4,5,6,7,8,9,10,11]
+};
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const rand = (lo = 0, hi = 1) => lo + Math.random() * (hi - lo);
+const chance = p => Math.random() < p;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const rootOf = r => typeof r === 'number' ? r : Math.max(0, NOTE_NAMES.indexOf(r));
+function snapToScale(note, root = 0, scale = 'major') {
+  const s = SCALES[scale] || SCALES.major, r = rootOf(root);
+  let best = note, bd = 99;
+  for (let d = 0; d <= 6; d++) for (const c of [note - d, note + d]) {
+    if (s.includes(((c - r) % 12 + 12) % 12) && d < bd) { best = c; bd = d; }
+  }
+  return best;
+}
+function euclid(pulses, steps, rotate = 0) {
+  const out = [];
+  for (let i = 0; i < steps; i++) out.push(((i + rotate) * pulses) % steps < pulses);
+  return out;
+}
+function chords(notes, tol = 0.02) {
+  const s = [...notes].sort((a, b) => a.startBeat - b.startBeat || a.note - b.note), g = [];
+  for (const n of s) { const last = g[g.length - 1]; if (last && Math.abs(last[0].startBeat - n.startBeat) <= tol) last.push(n); else g.push([n]); }
+  return g;
+}
+// scripts only transform notes: take away network and storage
+for (const k of ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'importScripts', 'Worker', 'indexedDB', 'caches', 'BroadcastChannel', 'WebTransport']) {
+  try { Object.defineProperty(self, k, { value: undefined, configurable: false, writable: false }); } catch (e) {}
+}
+const cache = new Map();
+onmessage = e => {
+  const { id, code, notes, params, ctx } = e.data;
+  try {
+    let fn = cache.get(code);
+    if (!fn) {
+      fn = new Function('SCALES', 'clamp', 'rand', 'chance', 'pick', 'snapToScale', 'euclid', 'chords', 'NOTE_NAMES',
+        '"use strict";\\n' + code + '\\n;return typeof process === "function" ? process : null;')
+        (SCALES, clamp, rand, chance, pick, snapToScale, euclid, chords, NOTE_NAMES);
+      if (!fn) throw new Error('The script must define function process(notes, p, ctx)');
+      if (cache.size > 20) cache.clear();
+      cache.set(code, fn);
+    }
+    const out = fn(notes.map(n => ({ ...n })), params, ctx);
+    if (!Array.isArray(out)) throw new Error('process() must return an array of notes');
+    postMessage({ id, notes: out.slice(0, ${SCRIPT_MAX_NOTES + 1}).map(n => n && ({ note: n.note, velocity: n.velocity, startBeat: n.startBeat, durBeats: n.durBeats, ch: n.ch })) });
+  } catch (err) {
+    const m = String(err && err.stack || '').match(/<anonymous>:(\\d+):(\\d+)/);
+    postMessage({ id, error: String(err && err.message || err), line: m ? +m[1] - 3 : null });
+  }
+};`;
+
+const SCRIPT_API_DOC = `// process(notes, p, ctx) returns the notes to play.
+//   notes: [{ note, velocity, startBeat, durBeats }]  (beats: 1 = quarter note)
+//   p:     values of the @param controls
+//   ctx:   { loopBeats, bars, beatsPerBar, bpm, pass, selection }
+// Helpers: rand(lo,hi) chance(p) pick(arr) clamp(v,lo,hi)
+//   snapToScale(note, root, scale) euclid(pulses, steps, rotate)
+//   chords(notes) SCALES NOTE_NAMES
+`;
+const SCRIPT_EXAMPLES = [
+    { name: 'Blank', code: SCRIPT_API_DOC + `
+// @param amount 0 1 1 0.01
+
+function process(notes, p, ctx) {
+  return notes;
+}
+` },
+    { name: 'Humanize', code: `// Loosen timing and velocity a little, differently on every loop pass (Live).
+// @param timing 0 0.1 0.02 0.005
+// @param velocity 0 40 12 1
+
+function process(notes, p, ctx) {
+  return notes.map(n => ({
+    ...n,
+    startBeat: Math.max(0, n.startBeat + rand(-p.timing, p.timing)),
+    velocity: clamp(Math.round(n.velocity + rand(-p.velocity, p.velocity)), 1, 127)
+  }));
+}
+` },
+    { name: 'Chance', code: `// Each note plays with a probability. Downbeats can be kept.
+// @param chance 0 1 0.7 0.01
+// @param keepDownbeats no|yes
+
+function process(notes, p, ctx) {
+  return notes.filter(n =>
+    (p.keepDownbeats === 'yes' && n.startBeat % ctx.beatsPerBar === 0) || chance(p.chance));
+}
+` },
+    { name: 'Scale Lock', code: `// Move every note to the nearest note of a scale.
+// @param root C|C#|D|D#|E|F|F#|G|G#|A|A#|B
+// @param scale minor|major|dorian|phrygian|lydian|mixolydian|harmonicMinor|pentatonic|minorPentatonic|blues
+
+function process(notes, p, ctx) {
+  return notes.map(n => ({ ...n, note: snapToScale(n.note, p.root, p.scale) }));
+}
+` },
+    { name: 'Euclidean', code: `// Generate a Euclidean rhythm on one note (the track's notes are replaced).
+// @param pulses 1 16 5 1
+// @param steps 2 16 16 1
+// @param rotate 0 15 0 1
+// @param note 24 96 36 1
+// @param velocity 1 127 100 1
+// @param accent 0 40 20 1
+
+function process(notes, p, ctx) {
+  const pat = euclid(p.pulses, p.steps, p.rotate), step = ctx.beatsPerBar / p.steps, out = [];
+  for (let b = 0; b < ctx.bars; b++) pat.forEach((on, i) => {
+    if (on) out.push({ note: p.note, startBeat: b * ctx.beatsPerBar + i * step, durBeats: step * 0.9,
+                       velocity: clamp(p.velocity + (i === 0 ? p.accent : 0), 1, 127) });
+  });
+  return out;
+}
+` },
+    { name: 'Arpeggiator', code: `// Turn chords (notes that start together) into arpeggios.
+// @param rate 1/8|1/16|1/32|1/8T|1/16T
+// @param mode up|down|updown|random
+// @param octaves 1 3 1 1
+// @param gate 0.1 1 0.8 0.05
+
+function process(notes, p, ctx) {
+  const step = { '1/8': 0.5, '1/16': 0.25, '1/32': 0.125, '1/8T': 1/3, '1/16T': 1/6 }[p.rate], out = [];
+  for (const ch of chords(notes)) {
+    let pool = [];
+    for (let o = 0; o < p.octaves; o++) pool.push(...ch.map(n => n.note + 12 * o));
+    pool.sort((a, b) => a - b);
+    if (p.mode === 'down') pool.reverse();
+    if (p.mode === 'updown' && pool.length > 2) pool = pool.concat(pool.slice(1, -1).reverse());
+    const start = ch[0].startBeat, len = Math.max(...ch.map(n => n.durBeats)), vel = ch[0].velocity;
+    for (let t = 0, i = 0; t < len - 1e-6; t += step, i++) {
+      const note = p.mode === 'random' ? pick(pool) : pool[i % pool.length];
+      out.push({ note, velocity: vel, startBeat: start + t, durBeats: Math.min(step * p.gate, len - t) });
+    }
+  }
+  return out;
+}
+` },
+    { name: 'Ratchet', code: `// Repeat notes as fast rolls, with a chance per note.
+// @param repeats 2 8 3 1
+// @param chance 0 1 0.35 0.01
+// @param fade 0 1 0.25 0.05
+
+function process(notes, p, ctx) {
+  const out = [];
+  for (const n of notes) {
+    if (!chance(p.chance)) { out.push(n); continue; }
+    const d = n.durBeats / p.repeats;
+    for (let i = 0; i < p.repeats; i++)
+      out.push({ ...n, startBeat: n.startBeat + i * d, durBeats: d * 0.9,
+                 velocity: clamp(Math.round(n.velocity * (1 - p.fade * i / p.repeats)), 1, 127) });
+  }
+  return out;
+}
+` },
+    { name: 'Echo', code: `// MIDI delay: repeats that fade out, optionally transposed.
+// @param time 1/8|1/4|3/16|1/16|1/8T
+// @param repeats 1 8 3 1
+// @param feedback 0.1 1 0.6 0.05
+// @param transpose -12 12 0 1
+
+function process(notes, p, ctx) {
+  const t = { '1/16': 0.25, '1/8': 0.5, '3/16': 0.75, '1/4': 1, '1/8T': 1/3 }[p.time], out = [...notes];
+  for (const n of notes) for (let i = 1; i <= p.repeats; i++) {
+    const v = Math.round(n.velocity * Math.pow(p.feedback, i));
+    if (v < 1) break;
+    out.push({ ...n, startBeat: (n.startBeat + t * i) % ctx.loopBeats,
+               note: clamp(n.note + p.transpose * i, 0, 127), velocity: v });
+  }
+  return out;
+}
+` },
+];
+
+// Parse "// @param" lines into control definitions.
+function parseScriptParams(code) {
+    const defs = [], seen = new Set();
+    for (const line of String(code).split('\n')) {
+        const m = line.match(/^\s*\/\/\s*@param\s+([A-Za-z_$][\w$]*)\s+(.+?)\s*$/);
+        if (!m || seen.has(m[1])) continue;
+        const name = m[1], rest = m[2].split(/\s+/);
+        if (rest[0].includes('|')) {
+            const options = rest[0].split('|').filter(Boolean);
+            if (options.length) { defs.push({ name, type: 'choice', options, def: options[0] }); seen.add(name); }
+            continue;
+        }
+        const [min, max, def, step] = rest.map(Number);
+        if (![min, max].every(Number.isFinite) || max <= min) continue;
+        const d = Number.isFinite(def) ? Math.min(max, Math.max(min, def)) : min;
+        const st = Number.isFinite(step) && step > 0 ? step : (Number.isInteger(min) && Number.isInteger(max) && Number.isInteger(d) && max - min > 4 ? 1 : (max - min) / 100);
+        defs.push({ name, type: 'number', min, max, def: d, step: st });
+        seen.add(name);
+    }
+    return defs;
+}
+
+// One worker, jobs answered in order; a job that runs too long kills and restarts it.
+class ScriptRunner {
+    constructor() { this.jobs = new Map(); this.nextId = 1; this.worker = null; }
+    spawn() {
+        const url = URL.createObjectURL(new Blob([SCRIPT_WORKER_SRC], { type: 'text/javascript' }));
+        this.worker = new Worker(url);
+        URL.revokeObjectURL(url);
+        this.worker.onmessage = e => {
+            const job = this.jobs.get(e.data.id); if (!job) return;
+            this.jobs.delete(e.data.id); clearTimeout(job.timer);
+            if (e.data.error) { const err = new Error(e.data.error); err.line = e.data.line; job.reject(err); }
+            else job.resolve(e.data.notes);
+        };
+    }
+    run(code, notes, params, ctx) {
+        if (!this.worker) this.spawn();
+        const id = this.nextId++;
+        return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+                this.worker.terminate(); this.worker = null;
+                const pending = [...this.jobs.values()]; this.jobs.clear();
+                pending.forEach(j => { clearTimeout(j.timer); j.reject(new Error(`The script took longer than ${SCRIPT_TIMEOUT_MS} ms and was stopped`)); });
+            }, SCRIPT_TIMEOUT_MS);
+            this.jobs.set(id, { resolve, reject, timer });
+            this.worker.postMessage({ id, code, notes, params, ctx });
+        });
+    }
+}
+
+class Seq {
+    constructor() {
+        this.midi = null;
+        this.inputs = new Map();
+        this.outputs = new Map();
+
+        this.bpm = 120;
+        this.loopBars = 4;
+        this.quantize = 0.25;        // beats; 0 = off
+        this.audioPreview = true;
+        this.metronome = false;
+
+        this.colorBag = [];
+        this.tracks = [this.newTrack(1)];
+        this.activeId = 1;
+        this.selected = new Set();
+        this.tool = 'pencil';        // 'pencil' (draw) | 'eraser' (delete)
+        this.undoStack = [];
+        this.redoStack = [];
+
+        this.playing = false;
+        this.armed = false;
+        this.precount = false;        // pre-count 1 bar before recording
+        this.precounting = false;
+        this.monExpanded = false;
+        this.startTime = 0;          // audioCtx time at loop-beat 0
+        this.lastBeat = 0;
+        this.activeNoteOns = new Map();   // recording: key -> {note,vel,ch,startBeat}
+        this.seqEcho = new Map();         // echo guard: note -> expiry(ms); blocks recording own playback
+        this.lastMetroBeat = -1;
+
+        this.monLog = [];
+        this.sysex = false;               // SysEx access is requested only when an instrument needs it
+        this.sysexHandlers = new Set();
+        this.midiHandlers = new Set();     // channel messages for instruments (e.g. knob moves on a synth)
+        this.showChannel = false;
+        this.enabledInst = this.loadEnabledInstruments();
+        this._mounted = null;             // { track, profile } shown in the instrument panel
+        this.scripts = new ScriptRunner();
+        this.liveCache = new Map();       // track id -> { cur, next, sig, error }: what a Live script plays
+        this.loopPass = 0;                // loop passes since Play, given to scripts as ctx.pass
+        this._liveT = {};
+        this.audio = null;
+        this.master = null;
+
+        this.initAudio();
+        this.initMIDI();
+        this.buildKeys();
+        this.buildRuler();
+        this.sizeRoll();
+        this.renderTracks();
+        this.renderRoll();
+        this.renderAddBars();
+        this.bindUI();
+        this.bindScrollSync();
+        this.updateStatus();
+    }
+
+    newTrack(id, instrument = 'midi') {
+        return { id, name: 'Track ' + id, instrument, inst: {}, notes: [], inputId: null, outputId: null,
+                 channel: 0, velocity: 100, muted: false, color: this.dealColor() };
+    }
+    prof(trk) { return (trk && VoltaInstruments[trk.instrument]) || VoltaInstruments.midi; }
+    hasDevice(trk) { return !!(trk && trk.outputId && this.outputs.has(trk.outputId)); }
+    // Hear a single note while editing: on the track's device if it has one, otherwise in the browser
+    previewNote(trk, note, velocity, durSec = 0.2) {
+        if (this.hasDevice(trk)) {
+            const ch = trk.channel & 0x0F;
+            this.sendOut(trk, [0x90 | ch, note, velocity]);
+            this.seqEcho.set(note, performance.now() + durSec * 1000 + 120);
+            setTimeout(() => this.sendOut(trk, [0x80 | ch, note, 0]), durSec * 1000);
+        } else this.synth(note, velocity, durSec);
+    }
+    newNoteId() { return 'n' + Date.now() + Math.random().toString(36).slice(2, 6); }
+    dealColor() {
+        // shuffled bag: deal each color once, reshuffle only when the palette is exhausted
+        if (!this.colorBag || this.colorBag.length === 0) {
+            this.colorBag = PICO8.slice();
+            for (let i = this.colorBag.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [this.colorBag[i], this.colorBag[j]] = [this.colorBag[j], this.colorBag[i]];
+            }
+        }
+        return this.colorBag.pop();
+    }
+    get active() { return this.tracks.find(t => t.id === this.activeId); }
+    secPerBeat() { return 60 / this.bpm; }
+    loopBeats() { return this.loopBars * BEATS_BAR; }
+
+    // ── AUDIO ──────────────────────────────────────────────
+    initAudio() {
+        try {
+            this.audio = new (window.AudioContext || window.webkitAudioContext)();
+            this.master = this.audio.createGain();
+            this.master.gain.value = 0.35;
+            this.master.connect(this.audio.destination);
+        } catch (e) { console.warn('No WebAudio', e); }
+    }
+    synth(midiNote, velocity, durSec) {
+        if (!this.audio || !this.audioPreview) return;
+        const t = this.audio.currentTime;
+        const osc = this.audio.createOscillator();
+        const g = this.audio.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = 440 * Math.pow(2, (midiNote - 69) / 12);
+        const peak = (velocity / 127) * 0.4;
+        const d = Math.max(0.06, durSec);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(peak, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        osc.connect(g).connect(this.master);
+        osc.start(t); osc.stop(t + d + 0.02);
+    }
+    click(accent) {
+        if (!this.audio) return;
+        if (this.audio.state === 'suspended') this.audio.resume();
+        const t = this.audio.currentTime;
+        const osc = this.audio.createOscillator();
+        const g = this.audio.createGain();
+        osc.type = 'square';
+        osc.frequency.value = accent ? 2000 : 1200;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(accent ? 0.6 : 0.35, t + 0.001);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+        osc.connect(g).connect(this.master);
+        osc.start(t); osc.stop(t + 0.06);
+    }
+
+    // ── MIDI ───────────────────────────────────────────────
+    async initMIDI() {
+        if (!navigator.requestMIDIAccess) { this.setMidiStatus(false, 'Web MIDI not supported'); return; }
+        try {
+            this.midi = await navigator.requestMIDIAccess({ sysex: false });
+            this.scanDevices();
+            this.midi.onstatechange = () => this.scanDevices();
+            this.setMidiStatus(true);
+        } catch (e) {
+            console.warn('MIDI access denied/unavailable', e);
+            this.setMidiStatus(false, 'MIDI blocked — serve over http://localhost');
+        }
+    }
+    scanDevices() {
+        this.inputs.forEach(i => i.onmidimessage = null);
+        this.inputs.clear(); this.outputs.clear();
+        for (const inp of this.midi.inputs.values()) {
+            this.inputs.set(inp.id, inp);
+            inp.onmidimessage = e => this.onMIDI(e, inp.id);
+        }
+        for (const out of this.midi.outputs.values()) this.outputs.set(out.id, out);
+        this.fillDeviceSelects();
+        this.setMidiStatus(true);
+    }
+    onMIDI(event, inputId) {
+        const data = event.data;
+        if (data[0] === 0xF8 || data[0] === 0xFE) return;             // clock / active sensing: ignore
+        if (data[0] === 0xF0) {                                       // SysEx: hand to instruments
+            this.blinkActivity();
+            this.logSysex(data);
+            this.sysexHandlers.forEach(h => { try { h(data, inputId); } catch (e) { console.error(e); } });
+            return;
+        }
+        const [status, d1, d2] = data;
+        this.midiHandlers.forEach(h => { try { h(data, inputId); } catch (e) { console.error(e); } });
+        const cmd = status >> 4;
+        const ch = status & 0x0F;
+
+        // activity blink + monitor (ALWAYS, regardless of record state)
+        this.blinkActivity();
+        this.logMidi(status, d1, d2, cmd, ch);
+
+        // input filter for active track
+        const trk = this.active;
+        if (trk && trk.inputId && trk.inputId !== inputId) return;
+        // channel filter
+        if (this.recChannel !== 0 && this.recChannel !== ch + 1) return;
+
+        if (!(this.playing && this.armed)) return;   // record only while playing + armed
+
+        // echo suppression: never record what the sequencer itself just played out
+        const echoExp = this.seqEcho.get(d1);
+        if (echoExp && performance.now() <= echoExp) return;
+
+        const beat = this.currentBeat();
+        if (cmd === 9 && d2 > 0) {                    // note on
+            this.activeNoteOns.set(d1 + '-' + ch, { note: d1, vel: d2, startBeat: beat });
+        } else if (cmd === 8 || (cmd === 9 && d2 === 0)) {  // note off
+            const on = this.activeNoteOns.get(d1 + '-' + ch);
+            if (on) { this.commitRecorded(on, beat); this.activeNoteOns.delete(d1 + '-' + ch); }
+        }
+    }
+    commitRecorded(on, endBeat) {
+        let dur = endBeat - on.startBeat;
+        if (dur < 0) dur += this.loopBeats();       // wrapped past loop end
+        dur = Math.max(0.0625, Math.min(dur, this.loopBeats()));
+        let start = on.startBeat;
+        if (this.quantize > 0) start = Math.round(start / this.quantize) * this.quantize;
+        const trk = this.active;
+        if (!trk) return;
+        trk.notes.push({ _id: 'n' + Date.now() + Math.random().toString(36).slice(2, 6),
+                         note: on.note, velocity: on.vel, startBeat: start % this.loopBeats(), durBeats: dur });
+        this.renderRoll(); this.renderTracks(); this.updateStatus();
+    }
+
+    async ensureSysex() {
+        if (this.sysex) return true;
+        if (!navigator.requestMIDIAccess) return false;
+        try {
+            this.midi = await navigator.requestMIDIAccess({ sysex: true });
+            this.sysex = true;
+            this.scanDevices();
+            this.midi.onstatechange = () => this.scanDevices();
+            return true;
+        } catch (e) { this.toast('SysEx access was blocked. Allow it in the browser site settings.'); return false; }
+    }
+    onSysex(fn) { this.sysexHandlers.add(fn); return () => this.sysexHandlers.delete(fn); }
+    onMidi(fn) { this.midiHandlers.add(fn); return () => this.midiHandlers.delete(fn); }
+    logSysex(data) {
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8) + '.' + String(now.getMilliseconds()).padStart(3, '0');
+        const raw = Array.from(data.slice(0, 10), b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ') + (data.length > 10 ? ' …' : '');
+        this.monLog.push({ ts, type: 'SYSEX', cls: 'other', ch: '-', data: data.length + ' bytes', raw });
+        if (this.monLog.length > 100) this.monLog.shift();
+        this.renderMonitor();
+    }
+    toast(msg) {
+        const t = document.getElementById('vsToast'); t.textContent = msg; t.classList.add('show');
+        clearTimeout(this._toastT); this._toastT = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+    // Overlay for device operations; stays at least 2 s so it is always readable.
+    busy(title) {
+        const id = (this._busyId = (this._busyId || 0) + 1), t0 = performance.now();
+        const box = document.getElementById('vsBusy');
+        document.getElementById('vsBusyT').textContent = title;
+        document.getElementById('vsBusyS').textContent = '';
+        box.hidden = false;
+        return {
+            sub: s => { if (id === this._busyId) document.getElementById('vsBusyS').textContent = s; },
+            done: async final => {
+                const rest = 2000 - (performance.now() - t0);
+                if (rest > 0) await new Promise(r => setTimeout(r, rest));
+                if (id !== this._busyId) return;
+                if (final) { document.getElementById('vsBusyT').textContent = final; document.getElementById('vsBusyS').textContent = ''; await new Promise(r => setTimeout(r, 600)); }
+                if (id === this._busyId) box.hidden = true;
+            }
+        };
+    }
+    download(name, bytesOrText, type = 'application/octet-stream') {
+        const blob = new Blob([typeof bytesOrText === 'string' ? bytesOrText : new Uint8Array(bytesOrText)], { type });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }
+
+    sendOut(trk, bytes) {
+        const out = this.outputs.get(trk.outputId);
+        if (out) out.send(bytes);
+    }
+    allNotesOff() {
+        this.outputs.forEach(out => { for (let c = 0; c < 16; c++) out.send([0xB0 | c, 123, 0]); });
+        document.querySelectorAll('.note-block.playing').forEach(el => el.classList.remove('playing'));
+    }
+
+    // ── MIDI MONITOR ───────────────────────────────────────
+    blinkActivity() {
+        const el = document.getElementById('midiActivity');
+        el.classList.add('active');
+        clearTimeout(this._blinkT);
+        this._blinkT = setTimeout(() => el.classList.remove('active'), 80);
+    }
+    logMidi(status, d1, d2, cmd, ch) {
+        let type = 'other', cls = 'other', data = '';
+        if (cmd === 9 && d2 > 0) { type = 'NOTE ON'; cls = 'on'; data = `${noteName(d1)} (${d1})  vel ${d2}`; }
+        else if (cmd === 8 || (cmd === 9 && d2 === 0)) { type = 'NOTE OFF'; cls = 'off'; data = `${noteName(d1)} (${d1})`; }
+        else if (cmd === 11) { type = 'CC'; cls = 'cc'; data = `#${d1} = ${d2}`; }
+        else if (cmd === 14) { type = 'PITCH'; cls = 'cc'; data = `${((d2 << 7) | d1) - 8192}`; }
+        else if (cmd === 12) { type = 'PROGRAM'; data = `#${d1}`; }
+        else if (cmd === 13) { type = 'AFTERTCH'; data = `${d1}`; }
+        else { type = '0x' + status.toString(16).toUpperCase(); }
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8) + '.' + String(now.getMilliseconds()).padStart(3, '0');
+        const raw = [status, d1, d2].map(b => (b ?? 0).toString(16).toUpperCase().padStart(2, '0')).join(' ');
+        this.monLog.push({ ts, type, cls, ch: ch + 1, data, raw });
+        if (this.monLog.length > 100) this.monLog.shift();
+        this.renderMonitor();
+    }
+    renderMonitor() {
+        const box = document.getElementById('monLog');
+        if (!this.monLog.length) { box.innerHTML = '<div class="log-empty">No MIDI received yet…</div>'; return; }
+        const count = this.monExpanded ? 40 : 1;
+        const lines = this.monLog.slice(-count).map(m =>
+            `<div class="log-line"><span class="log-time">${m.ts}</span>` +
+            `<span class="log-type ${m.cls}">${m.type}</span>` +
+            `<span class="log-data">ch${m.ch}  ${m.data}</span>` +
+            `<span class="log-raw">${m.raw}</span></div>`).join('');
+        box.innerHTML = lines;
+        if (this.monExpanded) box.scrollTop = box.scrollHeight;
+    }
+
+    // ── TRANSPORT ──────────────────────────────────────────
+    currentBeat() {
+        if (!this.playing) return 0;
+        const elapsed = this.audio.currentTime - this.startTime;
+        return (elapsed / this.secPerBeat()) % this.loopBeats();
+    }
+    play() {
+        if (this.playing || this.precounting) return;
+        if (this.audio && this.audio.state === 'suspended') this.audio.resume();
+        document.getElementById('playBtn').classList.add('playing');
+        if (this.armed && this.precount) this.startPrecount();
+        else this.startTransport();
+    }
+    startPrecount() {
+        this.precounting = true;
+        this.precountStart = this.audio.currentTime;
+        this.lastCountBeat = -1;
+        this.updateRecVisual();
+        this._raf = requestAnimationFrame(() => this.animatePrecount());
+    }
+    animatePrecount() {
+        if (!this.precounting) return;
+        const beat = (this.audio.currentTime - this.precountStart) / this.secPerBeat();
+        const wb = Math.floor(beat);
+        if (wb !== this.lastCountBeat && wb < BEATS_BAR) {
+            this.click(wb === 0);          // pre-count always clicks
+            this.lastCountBeat = wb;
+        }
+        document.getElementById('posDisplay').textContent = '⏱ ' + Math.max(1, BEATS_BAR - wb);
+        if (beat >= BEATS_BAR) { this.precounting = false; this.startTransport(); return; }
+        this._raf = requestAnimationFrame(() => this.animatePrecount());
+    }
+    startTransport() {
+        this.playing = true;
+        this.startTime = this.audio.currentTime;
+        this.lastBeat = 0;
+        this.lastMetroBeat = -1;
+        this.loopPass = 0;
+        this.tracks.forEach(t => { if (this.isLive(t)) this.refreshLive(t, { next: true }); });
+        document.getElementById('playhead').classList.add('active');
+        this.updateRecVisual();
+        this._raf = requestAnimationFrame(() => this.animate());
+    }
+    stop() {
+        this.playing = false;
+        this.precounting = false;
+        cancelAnimationFrame(this._raf);
+        // finalize any held recorded notes
+        this.activeNoteOns.forEach(on => this.commitRecorded(on, this.lastBeat));
+        this.activeNoteOns.clear();
+        this.allNotesOff();
+        document.getElementById('playBtn').classList.remove('playing');
+        document.getElementById('playhead').classList.remove('active');
+        document.getElementById('playhead').style.left = '0px';
+        document.getElementById('posDisplay').textContent = '1 : 1';
+        this.lastBeat = 0;
+        this.updateRecVisual();
+    }
+    toggleTransport() { (this.playing || this.precounting) ? this.stop() : this.play(); }
+
+    arm() {
+        this.armed = !this.armed;
+        this.updateRecVisual();
+    }
+    updateRecVisual() {
+        const btn = document.getElementById('recBtn');
+        const hdr = document.getElementById('header');
+        btn.classList.toggle('armed', this.armed && !this.playing);
+        btn.classList.toggle('recording', this.armed && this.playing);
+        hdr.classList.toggle('recording', this.armed && this.playing);
+        btn.innerHTML = '<svg class="g" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4"/></svg>' + ((this.armed && !this.playing) ? 'Armed' : 'Rec');
+    }
+
+    animate() {
+        if (!this.playing) return;
+        const cur = this.currentBeat();
+        const px = cur * PX_BEAT;
+        document.getElementById('playhead').style.left = px + 'px';
+
+        // position readout (bar : beat)
+        const bar = Math.floor(cur / BEATS_BAR) + 1;
+        const beatInBar = Math.floor(cur % BEATS_BAR) + 1;
+        document.getElementById('posDisplay').textContent = bar + ' : ' + beatInBar;
+
+        // metronome
+        if (this.metronome) {
+            const wholeBeat = Math.floor(cur);
+            if (wholeBeat !== this.lastMetroBeat) {
+                this.click(wholeBeat % BEATS_BAR === 0);
+                this.lastMetroBeat = wholeBeat;
+            }
+        }
+
+        // trigger notes crossed since last frame (loop-aware)
+        const lb = this.lastBeat;
+        if (cur >= lb) this.triggerRange(lb, cur);
+        else { this.triggerRange(lb, this.loopBeats()); this.loopWrapped(); this.triggerRange(-1, cur); }
+        this.lastBeat = cur;
+
+        this._raf = requestAnimationFrame(() => this.animate());
+    }
+    triggerRange(from, to) {
+        for (const trk of this.tracks) {
+            if (trk.muted) continue;
+            for (const n of this.playNotes(trk)) {
+                if (n.startBeat > from && n.startBeat <= to) this.fire(trk, n);
+            }
+        }
+    }
+    fire(trk, n) {
+        const p = this.prof(trk);
+        if (p.silent && p.silent(trk, this)) return;                  // e.g. the device plays its own pattern
+        const durSec = n.durBeats * this.secPerBeat();
+        // visual flash
+        const el = document.querySelector(`[data-id="${n._id}"]`);
+        if (el) {
+            el.classList.add('playing');
+            setTimeout(() => el.classList.remove('playing'), Math.min(durSec * 1000, 600));
+        }
+        // browser preview only when the track has no device to play it (instruments can bring their own voice)
+        if (!this.hasDevice(trk)) {
+            if (p.synth) { if (this.audio && this.audioPreview) p.synth(this, n, durSec); }
+            else this.synth(n.note, n.velocity, durSec);
+        }
+        // MIDI out — register echo guard so the loopback isn't recorded
+        if (trk.outputId) {
+            const ch = (n.ch != null ? n.ch : trk.channel) & 0x0F;
+            this.sendOut(trk, [0x90 | ch, n.note, n.velocity]);
+            this.seqEcho.set(n.note, performance.now() + durSec * 1000 + 120);
+            setTimeout(() => this.sendOut(trk, [0x80 | ch, n.note, 0]), durSec * 1000);
+        }
+    }
+
+    // ── BUILD UI ───────────────────────────────────────────
+    buildKeys() {
+        const inner = document.getElementById('keysInner');
+        inner.style.height = (128 * ROW_H) + 'px';
+        let html = '';
+        for (let i = 127; i >= 0; i--) {
+            const pc = i % 12;
+            const black = [1, 3, 6, 8, 10].includes(pc);
+            const isC = pc === 0;
+            html += `<div class="pkey ${black ? 'black' : ''} ${isC ? 'c-note' : ''}">${noteName(i)}</div>`;
+        }
+        inner.innerHTML = html;
+    }
+    buildRuler() {
+        const inner = document.getElementById('rulerInner');
+        const beats = this.loopBeats();
+        inner.style.width = (beats * PX_BEAT) + 'px';
+        let html = '';
+        for (let b = 0; b < beats; b++) {
+            const isBar = b % BEATS_BAR === 0;
+            const label = isBar ? (b / BEATS_BAR + 1) : '';
+            html += `<div class="bar-tick ${isBar ? '' : 'beat'}" style="left:${b * PX_BEAT}px">${label}</div>`;
+        }
+        inner.innerHTML = html;
+    }
+    sizeRoll() {
+        const inner = document.getElementById('rollInner');
+        const grid = document.getElementById('rollGrid');
+        const tlWidth = this.loopBeats() * PX_BEAT;
+        const fullH = 128 * ROW_H;
+        inner.style.width = (tlWidth + 200) + 'px';   // extra room so add-bars panel is scrollable into view
+        inner.style.height = fullH + 'px';
+        grid.style.width = tlWidth + 'px';
+        grid.style.height = fullH + 'px';
+        grid.style.backgroundImage =
+            `repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px ${BEATS_BAR * PX_BEAT}px),` +
+            `repeating-linear-gradient(90deg, var(--border-soft) 0 1px, transparent 1px ${PX_BEAT}px),` +
+            `repeating-linear-gradient(0deg, var(--border-soft) 0 1px, transparent 1px ${ROW_H}px)`;
+        document.getElementById('playhead').style.height = fullH + 'px';
+    }
+    renderAddBars() {
+        const el = document.getElementById('addBars');
+        const sizes = [1, 2, 4, 8, 16];
+        const tlWidth = this.loopBeats() * PX_BEAT;
+        el.style.left = (tlWidth + 14) + 'px';
+        let html = '<div class="ab-label">+ empty bars</div><div class="ab-row">';
+        html += sizes.map(s => `<button class="ab-btn" data-n="${s}" data-copy="0">+${s}</button>`).join('');
+        html += '</div><div class="ab-label" style="color:#FFA300">+ copy previous</div><div class="ab-row">';
+        html += sizes.map(s => {
+            const dis = s > this.loopBars ? 'disabled' : '';
+            return `<button class="ab-btn copy" data-n="${s}" data-copy="1" ${dis}>+${s}</button>`;
+        }).join('');
+        html += '</div>';
+        el.innerHTML = html;
+        el.querySelectorAll('.ab-btn').forEach(b => {
+            b.onclick = () => { if (!b.disabled) this.addBars(parseInt(b.dataset.n), b.dataset.copy === '1'); };
+        });
+    }
+    addBars(n, copy) {
+        this.pushUndo();
+        const startNew = this.loopBeats();                 // beat where appended region begins
+        if (copy) {
+            const srcStart = startNew - n * BEATS_BAR;      // last n bars
+            if (srcStart < 0) return;                       // not enough bars to copy
+            const offset = n * BEATS_BAR;
+            this.tracks.forEach(t => {
+                const copies = [];
+                t.notes.forEach(nt => {
+                    if (nt.startBeat >= srcStart && nt.startBeat < startNew) {
+                        copies.push({ _id: 'n' + Date.now() + Math.random().toString(36).slice(2, 6),
+                                      note: nt.note, velocity: nt.velocity,
+                                      startBeat: nt.startBeat + offset, durBeats: nt.durBeats });
+                    }
+                });
+                t.notes.push(...copies);
+            });
+        }
+        this.loopBars += n;
+        document.getElementById('loopBarsInput').value = this.loopBars;
+        this.rebuildTimeline();
+    }
+    setLoopBars(n) {
+        n = Math.max(1, Math.min(64, n || 1));
+        if (n === this.loopBars) return;
+        this.pushUndo();
+        const newBeats = n * BEATS_BAR;
+        if (newBeats < this.loopBeats()) {                  // trimming — drop/clamp notes past the new end
+            this.tracks.forEach(t => {
+                t.notes = t.notes.filter(nt => nt.startBeat < newBeats);
+                t.notes.forEach(nt => { if (nt.startBeat + nt.durBeats > newBeats) nt.durBeats = newBeats - nt.startBeat; });
+            });
+        }
+        this.loopBars = n;
+        document.getElementById('loopBarsInput').value = n;
+        this.rebuildTimeline();
+    }
+    rebuildTimeline() {
+        this.tracks.forEach(t => { const p = this.prof(t); if (p.onTimeline) p.onTimeline(t, this); });
+        this.buildRuler(); this.sizeRoll(); this.renderRoll(); this.renderAddBars(); this.updateStatus();
+        this.mountEditor();
+        this.renderScript();
+        this.tracks.forEach(t => { if (this.isLive(t)) this.queueLive(t.id, 0); else this.liveCache.delete(t.id); });
+    }
+
+    renderTracks() {
+        const list = document.getElementById('tracksList');
+        list.innerHTML = '';
+        this.tracks.forEach(trk => {
+            const item = document.createElement('div');
+            item.className = 'track-item' + (trk.id === this.activeId ? ' active' : '') + (trk.muted ? ' muted-row' : '');
+            item.innerHTML =
+                `<div class="track-color" style="background:${trk.color}"></div>` +
+                `<div class="track-meta"><div class="track-name">${String(trk.name).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}<span class="inst-badge">${this.prof(trk).short}</span></div>` +
+                `<div class="track-info">${this.prof(trk).trackInfo ? this.prof(trk).trackInfo(trk, this) : trk.notes.length + ' notes · ch' + (trk.channel + 1)}${this.isLive(trk) ? ' · Script' : ''}</div></div>` +
+                `<button class="track-mute ${trk.muted ? 'muted' : ''}">M</button>` +
+                `<div class="track-short">${trk.instrument && trk.instrument !== 'midi' ? this.prof(trk).short : this.tracks.indexOf(trk) + 1}</div>`;
+            item.title = trk.name + (trk.muted ? ' (muted)' : '');
+            item.addEventListener('click', e => {
+                if (e.target.classList.contains('track-mute')) { trk.muted = !trk.muted; this.renderTracks(); return; }
+                this.selectTrack(trk.id);
+            });
+            item.addEventListener('contextmenu', e => { e.preventDefault(); this.openTrackMenu(trk, e.clientX, e.clientY); });
+            list.appendChild(item);
+        });
+    }
+
+    renderRoll() {
+        const inner = document.getElementById('rollInner');
+        // remove existing notes (keep playhead)
+        inner.querySelectorAll('.note-block').forEach(el => el.remove());
+        const trk = this.active;
+        if (!trk) return;
+        trk.notes.forEach(n => {
+            const el = document.createElement('div');
+            el.className = 'note-block' + (this.selected.has(n) ? ' selected' : '');
+            el.dataset.id = n._id;
+            el.style.left = (n.startBeat * PX_BEAT) + 'px';
+            el.style.top = ((127 - n.note) * ROW_H) + 'px';
+            el.style.width = Math.max(6, n.durBeats * PX_BEAT) + 'px';
+            el.style.height = ROW_H + 'px';
+            el.style.background = trk.color;
+            el.style.color = trk.color;
+            el.innerHTML = '<div class="resize-h"></div>';
+            el.addEventListener('click', e => {
+                e.stopPropagation();
+                if (this.tool === 'eraser') { this.eraseNote(n); return; }
+                if (e.ctrlKey || e.metaKey) { this.selected.has(n) ? this.selected.delete(n) : this.selected.add(n); }
+                else { this.selected.clear(); this.selected.add(n); }
+                this.renderRoll(); this.updateStatus();
+            });
+            el.addEventListener('mousedown', e => {
+                e.stopPropagation();
+                if (this.tool === 'eraser') return;          // no dragging while erasing
+                if (e.target.classList.contains('resize-h')) this.dragResize(n, e);
+                else this.dragMove(n, e);
+            });
+            inner.appendChild(el);
+        });
+        this.renderGhosts();
+        this.renderVelocityLane();
+        if (this.isLive(trk)) this.queueLive(trk.id);
+    }
+
+    renderVelocityLane() {
+        const inner = document.getElementById('velInner');
+        if (!inner) return;
+        inner.style.width = (this.loopBeats() * PX_BEAT) + 'px';
+        const trk = this.active;
+        let html = '<div class="vel-baseline"></div>';
+        if (trk) {
+            const usable = 56;   // px range mapped to velocity 1..127
+            trk.notes.forEach(n => {
+                const x = n.startBeat * PX_BEAT;
+                const h = Math.max(2, (n.velocity / 127) * usable);
+                const sel = this.selected.has(n) ? ' selected' : '';
+                html += `<div class="vel-marker${sel}" data-id="${n._id}" style="left:${x}px; color:${trk.color}">` +
+                        `<div class="vel-stem" style="height:${h}px"></div>` +
+                        `<div class="vel-head" style="bottom:${h}px" title="vel ${n.velocity}"></div></div>`;
+            });
+        }
+        inner.innerHTML = html;
+        // wire velocity drag on each head
+        inner.querySelectorAll('.vel-marker').forEach(m => {
+            const n = trk.notes.find(x => x._id === m.dataset.id);
+            if (!n) return;
+            m.querySelector('.vel-head').addEventListener('mousedown', e => { e.stopPropagation(); this.dragVelocity(n, e); });
+        });
+    }
+    dragVelocity(n, ev) {
+        const before = this.snapshot();
+        let moved = false;
+        const sy = ev.clientY, ov = n.velocity, perPx = 127 / 56;
+        const move = e => {
+            moved = true;
+            n.velocity = Math.max(1, Math.min(127, Math.round(ov + (sy - e.clientY) * perPx)));
+            this.renderVelocityLane();
+        };
+        const up = () => {
+            document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up);
+            if (moved) this.commitUndo(before);
+        };
+        document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+    }
+    addNoteAt(clientX, clientY) {
+        const inner = document.getElementById('rollInner');
+        const rect = inner.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        let startBeat = x / PX_BEAT;
+        if (this.quantize > 0) startBeat = Math.round(startBeat / this.quantize) * this.quantize;
+        const note = Math.max(0, Math.min(127, 127 - Math.floor(y / ROW_H)));
+        const trk = this.active; if (!trk) return;
+        this.pushUndo();
+        const dur = this.quantize > 0 ? this.quantize : 0.5;
+        const n = { _id: 'n' + Date.now() + Math.random().toString(36).slice(2, 6),
+                    note, velocity: trk.velocity, startBeat: Math.max(0, startBeat), durBeats: dur };
+        trk.notes.push(n);
+        this.selected.clear(); this.selected.add(n);
+        this.previewNote(trk, note, trk.velocity, 0.2);
+        this.renderRoll(); this.renderTracks(); this.updateStatus();
+    }
+
+    dragMove(n, ev) {
+        const before = this.snapshot();
+        let moved = false;
+        const sx = ev.clientX, sy = ev.clientY, ot = n.startBeat, on = n.note;
+        const move = e => {
+            moved = true;
+            n.startBeat = Math.max(0, Math.min(this.loopBeats() - n.durBeats, ot + (e.clientX - sx) / PX_BEAT));
+            n.note = Math.max(0, Math.min(127, on - Math.round((e.clientY - sy) / ROW_H)));
+            this.renderRoll();
+        };
+        const up = () => {
+            document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up);
+            if (moved) {
+                if (this.quantize > 0) n.startBeat = Math.round(n.startBeat / this.quantize) * this.quantize;
+                this.commitUndo(before);
+            }
+            this.renderRoll();
+        };
+        document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+    }
+    dragResize(n, ev) {
+        const before = this.snapshot();
+        let moved = false;
+        const sx = ev.clientX, od = n.durBeats;
+        const move = e => {
+            moved = true;
+            n.durBeats = Math.max(0.0625, Math.min(this.loopBeats() - n.startBeat, od + (e.clientX - sx) / PX_BEAT));
+            this.renderRoll();
+        };
+        const up = () => {
+            document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up);
+            if (moved) this.commitUndo(before);
+            this.renderRoll();
+        };
+        document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+    }
+
+    selectTrack(id) {
+        if (!this.tracks.some(t => t.id === id)) id = this.tracks[0] && this.tracks[0].id;
+        this.activeId = id; this.selected.clear();
+        this.renderTracks(); this.renderRoll(); this.syncTrackOptions(); this.updateStatus();
+        this.mountEditor();
+        this.renderScript();
+    }
+    async addTrack(instrument = 'midi') {
+        let p;
+        try { p = await loadInstrument(instrument); }
+        catch (e) { this.toast(e.message); return; }
+        this.pushUndo();
+        const id = Math.max(0, ...this.tracks.map(t => t.id)) + 1;
+        const trk = this.newTrack(id, instrument);
+        if (p.create) p.create(trk, this);
+        if (p.portMatch && !trk.outputId) {                       // pick the instrument's port if it's plugged in
+            for (const [oid, out] of this.outputs) if (p.portMatch.test(out.name || '')) { trk.outputId = oid; break; }
+        }
+        this.tracks.push(trk);
+        this.selectTrack(id);
+    }
+    // ── DELETE TRACK ──────────────────────────────────────
+    deleteTrack(id = this.activeId) {
+        const i = this.tracks.findIndex(t => t.id === id); if (i < 0) return;
+        const trk = this.tracks[i];
+        this.pushUndo();
+        const out = trk.outputId && this.outputs.get(trk.outputId);       // silence anything it was playing
+        if (out) { const chs = new Set([trk.channel & 15, ...trk.notes.filter(n => n.ch != null).map(n => n.ch & 15)]); chs.forEach(c => { try { out.send([0xB0 | c, 123, 0]); } catch (e) {} }); }
+        this.tracks.splice(i, 1);
+        if (!this.tracks.length) this.tracks.push(this.newTrack(1));     // always keep one track
+        const next = this.tracks[Math.min(i, this.tracks.length - 1)];
+        this.selectTrack(id === this.activeId ? next.id : this.activeId);
+        this.toast(`Deleted “${trk.name}” · Ctrl+Z to undo`);
+    }
+    openTrackMenu(trk, x, y) {
+        const m = document.getElementById('trackMenu');
+        m.innerHTML = '';
+        const item = (label, fn, cls) => { const b = document.createElement('button'); b.setAttribute('role', 'menuitem'); b.textContent = label; if (cls) b.className = cls; b.onclick = () => { this.closeTrackMenu(); fn(); }; m.appendChild(b); };
+        item(trk.muted ? 'Unmute' : 'Mute', () => { trk.muted = !trk.muted; this.renderTracks(); });
+        m.appendChild(document.createElement('hr'));
+        item('Delete Track', () => this.deleteTrack(trk.id), 'danger');
+        m.hidden = false;
+        const r = m.getBoundingClientRect();
+        m.style.left = Math.min(x, innerWidth - r.width - 4) + 'px';
+        m.style.top = Math.min(y, innerHeight - r.height - 4) + 'px';
+        m.querySelector('button').focus();
+    }
+    closeTrackMenu() { document.getElementById('trackMenu').hidden = true; }
+
+    // Show the piano roll, or the instrument's own editor, for the active track.
+    mountEditor() {
+        const trk = this.active; if (!trk) return;
+        const p = this.prof(trk);
+        const both = p.editor === 'both', custom = p.editor === 'custom' || (both && trk.view === 'sound');
+        const vs = document.getElementById('viewSwitch');
+        vs.hidden = !both;
+        vs.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', (trk.view || 'notes') === b.dataset.v));
+        const panel = document.getElementById('instPanel');
+        document.getElementById('rollWrap').hidden = custom;
+        document.getElementById('velLane').hidden = custom;
+        document.querySelectorAll('.roll-only').forEach(el => el.hidden = custom);
+        panel.hidden = !custom;
+        const m = this._mounted;
+        if (m && (!custom || m.track !== trk)) { if (m.profile.unmount) m.profile.unmount(this); panel.innerHTML = ''; this._mounted = null; }
+        if (m && this._mounted && this._mounted.profile !== p) { if (m.profile.unmount) m.profile.unmount(this); panel.innerHTML = ''; this._mounted = null; }
+        if (custom && !this._mounted) { p.mount(panel, trk, this); this._mounted = { track: trk, profile: p }; }
+        else if (custom && p.refresh) p.refresh(trk, this);
+    }
+    // ── SETTINGS: which instruments are offered ───────────
+    loadEnabledInstruments() {
+        try {
+            const v = JSON.parse(localStorage.getItem('voltaseq-instruments'));
+            if (Array.isArray(v)) return new Set(['midi', ...v]);
+        } catch (e) {}
+        return new Set(INSTRUMENT_CATALOG.map(c => c.id));
+    }
+    saveEnabledInstruments() {
+        try { localStorage.setItem('voltaseq-instruments', JSON.stringify([...this.enabledInst])); } catch (e) {}
+    }
+    openSettings() {
+        const host = document.getElementById('settingsInst');
+        host.innerHTML = '';
+        INSTRUMENT_CATALOG.forEach(c => {
+            const inUse = this.tracks.filter(t => t.instrument === c.id).length, on = this.enabledInst.has(c.id), fixed = c.id === 'midi';
+            const row = document.createElement('div'); row.className = 'set-row';
+            row.innerHTML = `<div class="set-meta"><div class="set-name"></div><div class="set-hint"></div>${inUse && !on ? '<div class="set-use"></div>' : ''}</div><button class="switch" role="switch"></button>`;
+            row.querySelector('.set-name').textContent = c.name;
+            row.querySelector('.set-hint').textContent = fixed ? 'Always available' : c.hint;
+            if (inUse && !on) row.querySelector('.set-use').textContent = `Hidden from the menu · ${inUse} track${inUse > 1 ? 's' : ''} in this project still use${inUse > 1 ? '' : 's'} it`;
+            const sw = row.querySelector('.switch');
+            sw.setAttribute('aria-checked', on); sw.setAttribute('aria-label', c.name); sw.disabled = fixed;
+            sw.onclick = () => { if (this.enabledInst.has(c.id)) this.enabledInst.delete(c.id); else this.enabledInst.add(c.id); this.saveEnabledInstruments(); this.openSettings(); };
+            host.appendChild(row);
+        });
+        const m = document.getElementById('settingsModal');
+        if (m.hidden) { m.hidden = false; this._settingsReturn = document.activeElement; document.getElementById('settingsClose').focus(); }
+    }
+    closeSettings() {
+        document.getElementById('settingsModal').hidden = true;
+        if (this._settingsReturn) this._settingsReturn.focus();
+    }
+    setTracksCollapsed(on) {
+        this.tracksCollapsed = on;
+        document.querySelector('.sidebar').classList.toggle('collapsed', on);
+        const b = document.getElementById('collapseTracks');
+        b.setAttribute('aria-expanded', !on);
+        const lbl = on ? 'Expand track list' : 'Collapse track list'; b.title = lbl; b.setAttribute('aria-label', lbl);
+        b.querySelector('path').setAttribute('d', on ? 'M3.5 2l3 3-3 3' : 'M6.5 2l-3 3 3 3');
+        try { localStorage.setItem('voltaseq-tracks-collapsed', on ? '1' : '0'); } catch (e) {}
+        this.toggleAddMenu(false);
+        requestAnimationFrame(() => { this.sizeRoll(); this.renderRoll(); });
+    }
+    toggleAddMenu(show) {
+        const menu = document.getElementById('addMenu'), btn = document.getElementById('addTrack');
+        const open = show != null ? show : menu.hidden;
+        menu.hidden = !open; btn.setAttribute('aria-expanded', open);
+        if (open && this.tracksCollapsed) {          // the narrow column can't hold the menu: float it beside the button
+            const r = btn.getBoundingClientRect();
+            Object.assign(menu.style, { position: 'fixed', left: (r.right + 4) + 'px', top: r.top + 'px', right: 'auto', width: '240px' });
+        } else Object.assign(menu.style, { position: '', left: '', top: '', right: '', width: '' });
+        if (open) {
+            menu.innerHTML = '';
+            INSTRUMENT_CATALOG.filter(c => c.id === 'midi' || this.enabledInst.has(c.id)).forEach(c => {
+                const b = document.createElement('button');
+                b.setAttribute('role', 'menuitem');
+                b.innerHTML = `<span></span><small></small>`;
+                b.children[0].textContent = c.name; b.children[1].textContent = c.hint;
+                b.onclick = () => { this.toggleAddMenu(false); this.addTrack(c.id); };
+                menu.appendChild(b);
+            });
+        }
+    }
+    deleteSelected() {
+        const trk = this.active; if (!trk || !this.selected.size) return;
+        this.pushUndo();
+        trk.notes = trk.notes.filter(n => !this.selected.has(n));
+        this.selected.clear();
+        this.renderRoll(); this.renderTracks(); this.updateStatus();
+    }
+    eraseNote(n) {
+        const trk = this.active; if (!trk) return;
+        this.pushUndo();
+        trk.notes = trk.notes.filter(x => x !== n);
+        this.selected.delete(n);
+        this.renderRoll(); this.renderTracks(); this.updateStatus();
+    }
+    // ── UNDO / REDO (invisible in-memory history) ─────────
+    snapshot() {
+        return { tracks: JSON.parse(JSON.stringify(this.tracks)), loopBars: this.loopBars, activeId: this.activeId };
+    }
+    commitUndo(snap) {
+        this.undoStack.push(snap);
+        if (this.undoStack.length > 120) this.undoStack.shift();
+        this.redoStack = [];
+        this.updateUndoButtons();
+    }
+    updateUndoButtons() {
+        const u = document.getElementById('undoBtn'), r = document.getElementById('redoBtn');
+        if (u) u.disabled = this.undoStack.length === 0;
+        if (r) r.disabled = this.redoStack.length === 0;
+    }
+    pushUndo() { this.commitUndo(this.snapshot()); }
+    restore(snap) {
+        this.tracks = JSON.parse(JSON.stringify(snap.tracks));
+        this.loopBars = snap.loopBars;
+        this.activeId = this.tracks.some(t => t.id === snap.activeId) ? snap.activeId : (this.tracks[0] && this.tracks[0].id);
+        this.selected.clear();
+        document.getElementById('loopBarsInput').value = this.loopBars;
+        this.renderTracks();
+        this.rebuildTimeline();
+        this.syncTrackOptions();
+    }
+    undo() {
+        if (!this.undoStack.length) return;
+        this.redoStack.push(this.snapshot());
+        this.restore(this.undoStack.pop());
+        this.updateUndoButtons();
+    }
+    redo() {
+        if (!this.redoStack.length) return;
+        this.undoStack.push(this.snapshot());
+        this.restore(this.redoStack.pop());
+        this.updateUndoButtons();
+    }
+
+    setTool(tool) {
+        this.tool = tool;
+        document.getElementById('toolPencil').classList.toggle('active', tool === 'pencil');
+        document.getElementById('toolEraser').classList.toggle('active', tool === 'eraser');
+        document.getElementById('roll').classList.toggle('eraser-mode', tool === 'eraser');
+    }
+
+    // ── PROJECT SAVE / LOAD (zip, Spliiice-style) ──────────
+    async saveProject() {
+        if (typeof JSZip === 'undefined') { alert('JSZip failed to load — check your connection and reload.'); return; }
+        const zip = new JSZip();
+        const project = {
+            app: 'voltaseq', version: 2,
+            bpm: this.bpm, loopBars: this.loopBars, quantize: this.quantize, activeId: this.activeId,
+            tracks: this.tracks.map(t => ({
+                id: t.id, name: t.name, color: t.color, channel: t.channel,
+                instrument: t.instrument || 'midi', inst: t.inst || {}, view: t.view || null,
+                velocity: t.velocity, muted: t.muted, inputId: t.inputId, outputId: t.outputId,
+                script: t.script ? { code: t.script.code, values: t.script.values || {}, live: !!t.script.live } : null,
+                notes: t.notes.map(n => ({ note: n.note, velocity: n.velocity, startBeat: n.startBeat, durBeats: n.durBeats }))
+            }))
+        };
+        zip.file('project.json', JSON.stringify(project, null, 2));
+        const blob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `voltaseq_project_${Date.now()}.zip`;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+    loadProject() { document.getElementById('projectFile').click(); }
+    async applyProjectFile(file) {
+        if (!file) return;
+        if (typeof JSZip === 'undefined') { alert('JSZip failed to load — check your connection and reload.'); return; }
+        try {
+            const zip = await JSZip.loadAsync(file);
+            const entry = zip.file('project.json');
+            if (!entry) { alert('Invalid project: project.json not found in the zip.'); return; }
+            const data = JSON.parse(await entry.async('string'));
+            for (const t of (data.tracks || [])) {
+                if (t.instrument && t.instrument !== 'midi') await loadInstrument(t.instrument);
+            }
+
+            this.stop();
+            this.bpm = data.bpm || 120;
+            this.loopBars = Math.max(1, data.loopBars || 4);
+            this.quantize = (data.quantize != null) ? data.quantize : 0.25;
+            this.colorBag = [];
+            this.tracks = (data.tracks || []).map(t => ({
+                id: t.id,
+                instrument: t.instrument || 'midi',
+                inst: t.inst || {},
+                view: t.view || null,
+                name: t.name || ('Track ' + t.id),
+                color: t.color || this.dealColor(),
+                channel: t.channel || 0,
+                velocity: t.velocity || 100,
+                muted: !!t.muted,
+                inputId: (t.inputId && this.inputs.has(t.inputId)) ? t.inputId : null,   // device may not exist now
+                outputId: (t.outputId && this.outputs.has(t.outputId)) ? t.outputId : null,
+                script: (t.script && typeof t.script.code === 'string')
+                    ? { code: t.script.code, values: (t.script.values && typeof t.script.values === 'object') ? t.script.values : {}, live: !!t.script.live } : null,
+                notes: (t.notes || []).map(n => ({
+                    _id: 'n' + Date.now() + Math.random().toString(36).slice(2, 6),
+                    note: n.note, velocity: n.velocity, startBeat: n.startBeat, durBeats: n.durBeats
+                }))
+            }));
+            if (!this.tracks.length) this.tracks = [this.newTrack(1)];
+            this.activeId = (data.activeId && this.tracks.some(t => t.id === data.activeId)) ? data.activeId : this.tracks[0].id;
+            this.selected.clear();
+
+            // sync UI controls
+            document.getElementById('bpm').value = this.bpm;
+            document.getElementById('loopBarsInput').value = this.loopBars;
+            document.getElementById('quantize').value = String(this.quantize);
+
+            // rebuild everything
+            this.tracks.forEach(t => { const p = this.prof(t); if (p.onLoad) p.onLoad(t, this); });
+            this.fillDeviceSelects();
+            this.renderTracks();
+            this.rebuildTimeline();
+            this.syncTrackOptions();
+        } catch (err) {
+            console.error(err);
+            alert('Failed to load project: ' + err.message);
+        }
+    }
+    quantizeSelected() {
+        if (this.quantize <= 0) return;
+        const targets = this.selected.size ? [...this.selected] : (this.active ? this.active.notes : []);
+        if (!targets.length) return;
+        this.pushUndo();
+        targets.forEach(n => n.startBeat = Math.round(n.startBeat / this.quantize) * this.quantize);
+        this.renderRoll();
+    }
+    transpose(semi) {
+        if (!this.selected.size) return;
+        this.pushUndo();
+        this.selected.forEach(n => n.note = Math.max(0, Math.min(127, n.note + semi)));
+        this.renderRoll();
+    }
+
+    // ── NOTE SCRIPTS ───────────────────────────────────────
+    isLive(trk) { return !!(trk && trk.script && trk.script.live); }
+    // What the sequencer plays for a track: the Live script's result, or the track's own notes
+    playNotes(trk) {
+        if (this.isLive(trk)) { const c = this.liveCache.get(trk.id); if (c && c.cur) return c.cur; }
+        return trk.notes;
+    }
+    // Instruments whose editor owns the notes (TD-3, volca) regenerate them, so a script can only run Live there
+    scriptCanApply(trk) { return this.prof(trk).editor !== 'custom'; }
+    ensureScript(trk) {
+        if (!trk.script) trk.script = { code: document.getElementById('scCode').value || SCRIPT_EXAMPLES[0].code, values: {}, live: false };
+        return trk.script;
+    }
+    scriptValues(sc) {
+        const v = {};
+        parseScriptParams(sc.code).forEach(d => {
+            const cur = sc.values && sc.values[d.name];
+            v[d.name] = d.type === 'choice' ? (d.options.includes(cur) ? cur : d.def)
+                : (Number.isFinite(cur) ? Math.min(d.max, Math.max(d.min, cur)) : d.def);
+        });
+        return v;
+    }
+    async runScript(trk, notes, pass, selection) {
+        const sc = trk.script;
+        const input = notes.map(n => { const o = { note: n.note, velocity: n.velocity, startBeat: n.startBeat, durBeats: n.durBeats }; if (n.ch != null) o.ch = n.ch; return o; });
+        const ctx = { loopBeats: this.loopBeats(), bars: this.loopBars, beatsPerBar: BEATS_BAR, bpm: this.bpm, pass, selection: !!selection };
+        const out = await this.scripts.run(sc.code, input, this.scriptValues(sc), ctx);
+        if (out.length > SCRIPT_MAX_NOTES) throw new Error(`The script returned more than ${SCRIPT_MAX_NOTES} notes`);
+        const L = this.loopBeats(), res = [];
+        let skipped = 0;
+        for (const n of out) {
+            if (!n || !Number.isFinite(n.note) || !Number.isFinite(n.startBeat)) { skipped++; continue; }
+            const o = {
+                _id: this.newNoteId(),
+                note: Math.max(0, Math.min(127, Math.round(n.note))),
+                velocity: Math.max(1, Math.min(127, Math.round(Number.isFinite(n.velocity) ? n.velocity : 100))),
+                startBeat: ((n.startBeat % L) + L) % L,
+                durBeats: Math.min(L, Math.max(1 / 64, Number.isFinite(n.durBeats) ? n.durBeats : 0.25)),
+            };
+            if (Number.isInteger(n.ch)) o.ch = n.ch & 15;
+            res.push(o);
+        }
+        res.skipped = skipped;
+        return res;
+    }
+    scriptMsg(text, err) {
+        const el = document.getElementById('scMsg');
+        el.textContent = text || ''; el.classList.toggle('err', !!err);
+    }
+    errText(e) { return (e.line > 0 ? `Line ${e.line}: ` : '') + e.message; }
+    scriptHint(trk) {
+        return this.scriptCanApply(trk)
+            ? 'Apply replaces the notes (or the selection). Live plays the result and leaves your notes as they are. Ctrl+Enter applies.'
+            : 'This instrument writes its own notes, so its script runs Live: the result plays, the pattern stays as it is.';
+    }
+    showLiveStatus() {
+        const trk = this.active; if (!trk || document.getElementById('scriptPanel').hidden) return;
+        if (!this.isLive(trk)) return;
+        const c = this.liveCache.get(trk.id);
+        if (c && c.error) this.scriptMsg(this.errText(c.error) + (c.cur ? '\nPlaying the last result that worked.' : '\nPlaying the notes without the script.'), true);
+        else if (c && c.cur) this.scriptMsg(`Live · ${trk.notes.length} notes in, ${c.cur.length} out` + (c.cur.skipped ? ` · ${c.cur.skipped} invalid notes skipped` : ''));
+    }
+    queueLive(id, delay = 120) {
+        clearTimeout(this._liveT[id]);
+        this._liveT[id] = setTimeout(() => { const t = this.tracks.find(x => x.id === id); if (t) this.refreshLive(t); }, delay);
+    }
+    // Run a Live script. next=false: what plays now; next=true: prepared for the next loop pass.
+    async refreshLive(trk, { next = false } = {}) {
+        const id = trk.id;
+        if (!this.isLive(trk)) { this.liveCache.delete(id); return; }
+        let c = this.liveCache.get(id);
+        if (!c) { c = {}; this.liveCache.set(id, c); }
+        if (!next) {
+            const sig = trk.script.code + '\u0000' + JSON.stringify(this.scriptValues(trk.script)) + '\u0000' + this.loopBeats() + '\u0000' +
+                JSON.stringify(trk.notes.map(n => [n.note, n.velocity, n.startBeat, n.durBeats, n.ch]));
+            if (c.sig === sig && (c.cur || c.error)) return;
+            c.sig = sig;
+            c.next = null; c.tokNext = (c.tokNext || 0) + 1;              // a prepared pass is stale now
+        }
+        const key = next ? 'tokNext' : 'tokCur', tok = c[key] = (c[key] || 0) + 1;
+        try {
+            const out = await this.runScript(trk, trk.notes, next ? this.loopPass + 1 : this.loopPass, false);
+            if (c[key] !== tok || this.liveCache.get(id) !== c) return;
+            if (next) c.next = out; else c.cur = out;
+            c.error = null;
+        } catch (e) {
+            if (c[key] !== tok || this.liveCache.get(id) !== c) return;
+            c.error = e;
+        }
+        const isActive = this.active && this.active.id === id;
+        if (!next) {
+            if (isActive) { this.renderGhosts(); this.showLiveStatus(); }
+            const cur = this.tracks.find(t => t.id === id);
+            if (this.playing && cur && !c.error) this.refreshLive(cur, { next: true });
+        } else if (isActive && c.error) this.showLiveStatus();
+    }
+    loopWrapped() {
+        this.loopPass++;
+        this.tracks.forEach(t => {
+            if (!this.isLive(t)) return;
+            const c = this.liveCache.get(t.id);
+            if (c && c.next) { c.cur = c.next; c.next = null; if (t === this.active) this.renderGhosts(); }
+            this.refreshLive(t, { next: true });
+        });
+    }
+    // The Live result, drawn as outlines over the (dimmed) notes it was made from
+    renderGhosts() {
+        const inner = document.getElementById('rollInner');
+        inner.querySelectorAll('.note-ghost').forEach(el => el.remove());
+        const trk = this.active, c = trk && this.isLive(trk) && this.liveCache.get(trk.id);
+        const show = !!(c && c.cur);
+        document.getElementById('roll').classList.toggle('live-script', show);
+        if (!show) return;
+        const frag = document.createDocumentFragment();
+        c.cur.forEach(n => {
+            const el = document.createElement('div');
+            el.className = 'note-ghost'; el.dataset.id = n._id;
+            el.style.left = (n.startBeat * PX_BEAT) + 'px';
+            el.style.top = ((127 - n.note) * ROW_H) + 'px';
+            el.style.width = Math.max(4, n.durBeats * PX_BEAT) + 'px';
+            el.style.height = ROW_H + 'px';
+            el.style.color = trk.color;
+            frag.appendChild(el);
+        });
+        inner.appendChild(frag);
+    }
+    setScriptOpen(open) {
+        this.scriptOpen = open;
+        document.getElementById('scriptPanel').hidden = !open;
+        document.getElementById('scriptBtn').setAttribute('aria-pressed', open);
+        try { localStorage.setItem('voltaseq-script-open', open ? '1' : '0'); } catch (e) {}
+        this.renderScript();
+        if (open) document.getElementById('scCode').focus();
+    }
+    renderScript() {
+        const trk = this.active; if (!trk) return;
+        const sc = trk.script;
+        document.getElementById('scriptBtn').classList.toggle('live', this.isLive(trk));
+        if (document.getElementById('scriptPanel').hidden) return;
+        const code = document.getElementById('scCode');
+        const text = sc ? sc.code : SCRIPT_EXAMPLES[0].code;
+        if (code.value !== text) code.value = text;
+        this._scriptTrack = trk.id;
+        this.renderScriptParams();
+        const live = document.getElementById('scLive');
+        live.setAttribute('aria-checked', !!(sc && sc.live));
+        const apply = document.getElementById('scApply');
+        apply.disabled = !this.scriptCanApply(trk);
+        document.getElementById('scRemove').disabled = !sc;
+        if (this.isLive(trk) && this.liveCache.get(trk.id)) this.showLiveStatus();
+        else this.scriptMsg(this.scriptHint(trk));
+    }
+    renderScriptParams() {
+        const trk = this.active, host = document.getElementById('scParams');
+        const code = trk && trk.script ? trk.script.code : document.getElementById('scCode').value;
+        const defs = parseScriptParams(code), sig = JSON.stringify(defs);
+        const vals = trk && trk.script ? this.scriptValues(trk.script) : Object.fromEntries(defs.map(d => [d.name, d.def]));
+        if (host._sig === sig && host._track === (trk && trk.id)) {               // same controls: just update values
+            defs.forEach(d => { const inp = host.querySelector(`[data-p="${d.name}"]`); if (inp && document.activeElement !== inp) { inp.value = vals[d.name]; this.paramOut(inp, d); } });
+            return;
+        }
+        host._sig = sig; host._track = trk && trk.id;
+        host.innerHTML = '';
+        defs.forEach(d => {
+            const row = document.createElement('div'); row.className = 'sc-param';
+            const id = 'scp-' + d.name;
+            row.innerHTML = `<label for="${id}"></label>`;
+            row.querySelector('label').textContent = d.name;
+            let inp;
+            if (d.type === 'choice') {
+                inp = document.createElement('select');
+                d.options.forEach(o => inp.add(new Option(o, o)));
+            } else {
+                inp = document.createElement('input'); inp.type = 'range';
+                inp.min = d.min; inp.max = d.max; inp.step = d.step;
+            }
+            inp.id = id; inp.dataset.p = d.name; inp.value = vals[d.name];
+            row.appendChild(inp);
+            if (d.type === 'number') { const o = document.createElement('output'); o.setAttribute('for', id); row.appendChild(o); }
+            this.paramOut(inp, d);
+            const set = () => {
+                const t = this.active; if (!t) return;
+                if (!this._paramBefore) this._paramBefore = this.snapshot();
+                const sc = this.ensureScript(t);
+                sc.values = sc.values || {};
+                sc.values[d.name] = d.type === 'choice' ? inp.value : parseFloat(inp.value);
+                this.paramOut(inp, d);
+                document.getElementById('scRemove').disabled = false;
+                if (this.isLive(t)) this.queueLive(t.id, 30);
+            };
+            inp.addEventListener('input', set);
+            inp.addEventListener('change', () => { set(); if (this._paramBefore) { this.commitUndo(this._paramBefore); this._paramBefore = null; } });
+            host.appendChild(row);
+        });
+    }
+    paramOut(inp, d) {
+        const o = inp.parentNode && inp.parentNode.querySelector('output'); if (!o) return;
+        const dec = d.step >= 1 ? 0 : Math.min(4, Math.max(0, Math.ceil(-Math.log10(d.step))));
+        o.textContent = Number(inp.value).toFixed(dec);
+    }
+    onScriptInput() {
+        const trk = this.active; if (!trk) return;
+        const sc = this.ensureScript(trk);
+        sc.code = document.getElementById('scCode').value;
+        document.getElementById('scRemove').disabled = false;
+        clearTimeout(this._codeT);
+        this._codeT = setTimeout(() => {
+            this.renderScriptParams();
+            if (this.isLive(trk)) this.queueLive(trk.id, 0);
+        }, 250);
+    }
+    loadExample(i) {
+        const ex = SCRIPT_EXAMPLES[i], trk = this.active; if (!ex || !trk) return;
+        this.pushUndo();
+        const live = !!(trk.script && trk.script.live);
+        trk.script = { code: ex.code, values: {}, live };
+        this.renderScript();
+        if (live) this.queueLive(trk.id, 0);
+    }
+    toggleLive() {
+        const trk = this.active; if (!trk) return;
+        this.pushUndo();
+        const sc = this.ensureScript(trk);
+        sc.live = !sc.live;
+        if (sc.live) this.refreshLive(trk); else { this.liveCache.delete(trk.id); this.renderGhosts(); }
+        this.renderScript(); this.renderTracks();
+    }
+    removeScript() {
+        const trk = this.active; if (!trk || !trk.script) return;
+        this.pushUndo();
+        trk.script = null; this.liveCache.delete(trk.id);
+        this.renderGhosts(); this.renderScript(); this.renderTracks();
+    }
+    async applyScript() {
+        const trk = this.active; if (!trk) return;
+        if (!this.scriptCanApply(trk)) { this.scriptMsg(this.scriptHint(trk)); return; }
+        this.ensureScript(trk);
+        const sel = this.selected.size ? trk.notes.filter(n => this.selected.has(n)) : null;
+        let out;
+        try { out = await this.runScript(trk, sel || trk.notes, this.loopPass, !!sel); }
+        catch (e) { this.scriptMsg(this.errText(e), true); return; }
+        if (!this.tracks.includes(trk)) return;                         // undone or reloaded meanwhile
+        this.pushUndo();
+        const wasLive = trk.script.live;
+        trk.notes = (sel ? trk.notes.filter(n => !this.selected.has(n)) : []).concat(out);
+        if (wasLive) { trk.script.live = false; this.liveCache.delete(trk.id); }
+        this.selected = new Set(sel ? out : []);
+        this.renderRoll(); this.renderTracks(); this.updateStatus(); this.renderScript();
+        this.scriptMsg(`Applied · ${(sel || []).length || 'all'} ${sel ? 'selected ' : ''}notes in, ${out.length} out` +
+            (out.skipped ? ` · ${out.skipped} invalid notes skipped` : '') + (wasLive ? ' · Live turned off' : '') + ' · Ctrl+Z to undo');
+    }
+
+    // ── DEVICE SELECTS ─────────────────────────────────────
+    fillDeviceSelects() {
+        const recCh = document.getElementById('recChannel');
+        if (recCh.options.length <= 1) {
+            for (let c = 1; c <= 16; c++) recCh.add(new Option('Channel ' + c, String(c)));
+        }
+        const inSel = document.getElementById('trkInput');
+        const outSel = document.getElementById('trkOutput');
+        const inVal = inSel.value, outVal = outSel.value;
+        inSel.innerHTML = '<option value="">Omni (All)</option>';
+        outSel.innerHTML = '<option value="">None (synth only)</option>';
+        this.inputs.forEach((inp, id) => inSel.add(new Option(inp.name || id, id)));
+        this.outputs.forEach((out, id) => outSel.add(new Option(out.name || id, id)));
+        inSel.value = inVal; outSel.value = outVal;
+        this.syncTrackOptions();
+    }
+    syncTrackOptions() {
+        const trk = this.active; if (!trk) return;
+        const p = this.prof(trk), hide = !!p.hideChannel && !this.showChannel;
+        document.getElementById('trkInstName').textContent = p.name;
+        const adv = document.getElementById('trkAdvanced');
+        adv.hidden = !p.hideChannel;
+        adv.textContent = this.showChannel ? 'hide channel' : 'show channel';
+        document.getElementById('trkChanRow').hidden = hide;
+        document.getElementById('trkInput').value = trk.inputId || '';
+        document.getElementById('trkOutput').value = trk.outputId || '';
+        document.getElementById('trkChannel').value = trk.channel + 1;
+        document.getElementById('trkVel').value = trk.velocity;
+    }
+
+    // ── STATUS ─────────────────────────────────────────────
+    get recChannel() { return parseInt(document.getElementById('recChannel').value) || 0; }
+    setMidiStatus(ok, msg) {
+        const box = document.getElementById('midiStatus');
+        const dot = document.getElementById('statusDot');
+        const txt = document.getElementById('statusText');
+        box.classList.toggle('connected', ok);
+        dot.classList.toggle('connected', ok);
+        if (ok) txt.textContent = `Ready · ${this.inputs.size} in · ${this.outputs.size} out`;
+        else txt.textContent = msg || 'No MIDI';
+    }
+    updateStatus() {
+        const trk = this.active;
+        document.getElementById('stTrack').textContent = trk ? trk.name : '—';
+        document.getElementById('stNotes').textContent = trk ? trk.notes.length : 0;
+        document.getElementById('stSel').textContent = this.selected.size;
+        document.getElementById('stLoop').textContent = this.loopBars + ' bars';
+    }
+
+    // ── SCROLL SYNC ────────────────────────────────────────
+    bindScrollSync() {
+        const roll = document.getElementById('roll');
+        roll.addEventListener('scroll', () => {
+            document.getElementById('rulerView').scrollLeft = roll.scrollLeft;
+            document.getElementById('keysView').scrollTop = roll.scrollTop;
+            document.getElementById('velView').scrollLeft = roll.scrollLeft;
+            document.getElementById('addBars').style.top = (roll.scrollTop + 8) + 'px';  // keep panel in view
+        });
+    }
+
+    // ── EVENTS ─────────────────────────────────────────────
+    bindUI() {
+        document.getElementById('recBtn').onclick = () => this.arm();
+        document.getElementById('playBtn').onclick = () => this.play();
+        document.getElementById('stopBtn').onclick = () => this.stop();
+        document.getElementById('addTrack').onclick = e => { e.stopPropagation(); this.toggleAddMenu(); };
+        document.addEventListener('click', e => { if (!e.target.closest('.add-wrap')) this.toggleAddMenu(false); });
+        document.getElementById('deleteTrack').onclick = () => this.deleteTrack();
+        document.getElementById('collapseTracks').onclick = () => this.setTracksCollapsed(!this.tracksCollapsed);
+        let collapsed = false; try { collapsed = localStorage.getItem('voltaseq-tracks-collapsed') === '1'; } catch (e) {}
+        if (collapsed) this.setTracksCollapsed(true);
+        document.addEventListener('click', e => { if (!e.target.closest('#trackMenu')) this.closeTrackMenu(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') this.closeTrackMenu(); });
+        window.addEventListener('blur', () => this.closeTrackMenu());
+        document.getElementById('settingsBtn').onclick = () => this.openSettings();
+        document.getElementById('settingsClose').onclick = () => this.closeSettings();
+        document.getElementById('settingsModal').addEventListener('click', e => { if (e.target.id === 'settingsModal') this.closeSettings(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('settingsModal').hidden) this.closeSettings(); });
+        document.getElementById('trkAdvanced').onclick = () => { this.showChannel = !this.showChannel; this.syncTrackOptions(); };
+        document.querySelectorAll('#viewSwitch .view-btn').forEach(b => b.onclick = () => { if (this.active) { this.active.view = b.dataset.v; this.mountEditor(); } });
+        // note scripts
+        const scCode = document.getElementById('scCode'), scEx = document.getElementById('scExample');
+        SCRIPT_EXAMPLES.forEach((ex, i) => scEx.add(new Option(ex.name, String(i))));
+        scEx.onchange = () => { if (scEx.value !== '') this.loadExample(+scEx.value); scEx.value = ''; };
+        document.getElementById('scriptBtn').onclick = () => this.setScriptOpen(!this.scriptOpen);
+        document.getElementById('scClose').onclick = () => { this.setScriptOpen(false); document.getElementById('scriptBtn').focus(); };
+        document.getElementById('scLive').onclick = e => { e.preventDefault(); this.toggleLive(); };
+        document.getElementById('scApply').onclick = () => this.applyScript();
+        document.getElementById('scRemove').onclick = () => this.removeScript();
+        scCode.addEventListener('focus', () => { this._codeBefore = this.snapshot(); this._codeBeforeText = scCode.value; });
+        scCode.addEventListener('blur', () => {
+            clearTimeout(this._codeT); this.renderScriptParams();
+            if (this._codeBefore && scCode.value !== this._codeBeforeText) this.commitUndo(this._codeBefore);
+            this._codeBefore = null;
+        });
+        scCode.addEventListener('input', () => this.onScriptInput());
+        scCode.addEventListener('keydown', e => {
+            if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); document.execCommand('insertText', false, '  '); }
+            else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); scCode.blur(); this.applyScript(); }
+            else if (e.key === 'Escape') { e.preventDefault(); scCode.blur(); }
+        });
+        let scOpen = false; try { scOpen = localStorage.getItem('voltaseq-script-open') === '1'; } catch (e) {}
+        if (scOpen) { this.scriptOpen = true; document.getElementById('scriptPanel').hidden = false; document.getElementById('scriptBtn').setAttribute('aria-pressed', 'true'); }
+        this.renderScript();
+
+        document.getElementById('quantSel').onclick = () => this.quantizeSelected();
+        document.getElementById('undoBtn').onclick = () => this.undo();
+        document.getElementById('redoBtn').onclick = () => this.redo();
+        document.getElementById('transUp').onclick = () => this.transpose(1);
+        document.getElementById('transDown').onclick = () => this.transpose(-1);
+        document.getElementById('clearMon').onclick = () => { this.monLog = []; this.renderMonitor(); };
+        document.getElementById('monToggle').onclick = () => {
+            this.monExpanded = !this.monExpanded;
+            const m = document.getElementById('monitor');
+            m.classList.toggle('expanded', this.monExpanded);
+            m.classList.toggle('collapsed', !this.monExpanded);
+            document.getElementById('monToggle').textContent = this.monExpanded ? 'Collapse' : 'Expand';
+            this.renderMonitor();
+        };
+        document.getElementById('clearTrack').onclick = () => {
+            if (this.active && this.active.notes.length) { this.pushUndo(); this.active.notes = []; this.selected.clear(); this.renderRoll(); this.renderTracks(); this.updateStatus(); }
+        };
+
+        document.getElementById('bpm').onchange = e => this.bpm = Math.max(40, Math.min(300, parseInt(e.target.value) || 120));
+        document.getElementById('loopBarsInput').onchange = e => this.setLoopBars(parseInt(e.target.value));
+        document.getElementById('quantize').onchange = e => this.quantize = parseFloat(e.target.value);
+        document.getElementById('audioPreview').onchange = e => this.audioPreview = e.target.checked;
+        document.getElementById('metronome').onchange = e => this.metronome = e.target.checked;
+        document.getElementById('precount').onchange = e => this.precount = e.target.checked;
+
+        document.getElementById('trkInput').onchange = e => { if (this.active) this.active.inputId = e.target.value || null; };
+        document.getElementById('trkOutput').onchange = e => { if (this.active) { this.active.outputId = e.target.value || null; const p = this.prof(this.active); if (p.onPortChange) p.onPortChange(this.active, this); } };
+        document.getElementById('trkChannel').onchange = e => { if (this.active) this.active.channel = (parseInt(e.target.value) || 1) - 1; this.renderTracks(); };
+        document.getElementById('trkVel').onchange = e => { if (this.active) this.active.velocity = Math.max(1, Math.min(127, parseInt(e.target.value) || 100)); };
+
+        document.getElementById('saveBtn').onclick = () => this.saveProject();
+        document.getElementById('loadBtn').onclick = () => this.loadProject();
+        document.getElementById('projectFile').addEventListener('change', e => {
+            this.applyProjectFile(e.target.files[0]);
+            e.target.value = '';   // allow re-loading the same file
+        });
+
+        // click on empty roll → add note (pencil only; listener attached ONCE)
+        document.getElementById('rollInner').addEventListener('click', e => {
+            if (e.target.id === 'rollInner' && this.tool === 'pencil') this.addNoteAt(e.clientX, e.clientY);
+        });
+
+        // tool selector
+        document.getElementById('toolPencil').onclick = () => this.setTool('pencil');
+        document.getElementById('toolEraser').onclick = () => this.setTool('eraser');
+
+        // keyboard
+        document.addEventListener('keydown', e => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+            if (!document.getElementById('settingsModal').hidden) return;
+            if (!document.getElementById('instPanel').hidden && (e.code === 'Delete' || e.code === 'Backspace')) return;
+            const mod = e.ctrlKey || e.metaKey;
+            if (mod && e.code === 'KeyZ') { e.preventDefault(); e.shiftKey ? this.redo() : this.undo(); return; }
+            if (mod && e.code === 'KeyY') { e.preventDefault(); this.redo(); return; }
+            if (e.code === 'Space') { e.preventDefault(); this.toggleTransport(); }
+            else if (e.code === 'KeyR') { e.preventDefault(); this.arm(); }
+            else if (e.code === 'KeyP') { e.preventDefault(); this.setTool('pencil'); }
+            else if (e.code === 'KeyE') { e.preventDefault(); this.setTool('eraser'); }
+            else if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); this.deleteSelected(); }
+        });
+    }
+}
+
+window.seq = new Seq();
+</script>
+<script src="studio.js"></script>
+</body>
+</html>

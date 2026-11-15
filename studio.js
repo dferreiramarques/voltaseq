@@ -8,6 +8,8 @@
   document.title = 'VoltaSeq — Studio';
   document.documentElement.lang = 'en';
   document.querySelector('.header h1').innerHTML = svg('<path d="M3 6l5 12h3L6 6zM12 6l5 12h3L15 6z"/>','logo') + 'voltaseq<span class="brand-dot">.</span>';
+  const productHome=document.createElement('a');productHome.href='index.html';productHome.setAttribute('aria-label','VoltaSeq product page');
+  const brandHeading=document.querySelector('.header h1');while(brandHeading.firstChild)productHome.append(brandHeading.firstChild);brandHeading.append(productHome);
   add(document.querySelector('.header'), 'span', 'brand-edition', 'Loop studio');
   const header = document.querySelector('.header-right');
   const session = document.createElement('div'); session.className = 'session-name';

@@ -2,9 +2,11 @@
 
 ## Studio 3.0 interface
 
+`index.html` is the product page, in the Kerf product family's style with lime as the primary colour. `voltaseq.html` is the sequencer; `voltaseq.html?demo=1` opens the demo. Old root links with `?demo=1` redirect to the sequencer. `product.css`, `product.js` and `images/` belong to the product page.
+
 This checkout includes the new Density × Cutoff-inspired visual direction, implemented as original CSS and JavaScript over the existing sequencer. It includes a persistent top transport, track pattern miniatures, contextual inspector, velocity and preview-level rotary controls, compact/comfortable density, editor focus, timeline zoom and an opt-in four-track demo.
 
-The reusable design system lives separately in `design-system/`. See its `README.md` for integration instructions and open `design-system/index.html` for the standalone reference. It has no link in the application and is excluded from the deployed app build. Run `node build.mjs` to validate syntax and generate `dist/`. Serve over HTTP; use `?demo=1` to open the demo directly.
+The reusable design system lives separately in `design-system/`. See its `README.md` for integration instructions and open `design-system/index.html` for the standalone reference. It has no link in the application and is excluded from the deployed app build. Run `node build.mjs` to validate syntax and generate `dist/`. Serve over HTTP; use `voltaseq.html?demo=1` to open the demo directly.
 
 Neither Density nor Cutoff packages are bundled. MIDI and SysEx exchanges still require browser permission and verification against the physical instrument.
 
@@ -79,11 +81,11 @@ The TD-3 only answers SysEx over **USB**, and its knobs (cutoff, resonance, enve
 
 ## Use it
 
-Open `index.html` in a browser with Web MIDI (Chrome or Edge), pick your MIDI input and output, and press ▶ PLAY. Keep the `instruments/` folder next to `index.html`: instrument files load from there when you first add one of their tracks. Instruments that need SysEx (like the TD-3) ask for SysEx permission the first time you connect them.
+Open `voltaseq.html` in a browser with Web MIDI (Chrome or Edge), pick your MIDI input and output, and press ▶ PLAY. Keep the `instruments/` folder next to `voltaseq.html`: instrument files load from there when you first add one of their tracks. Instruments that need SysEx (like the TD-3) ask for SysEx permission the first time you connect them.
 
 ## Adding an instrument
 
-An instrument is a script in `instruments/` that registers itself on `window.VoltaInstruments` and is listed in `INSTRUMENT_CATALOG` in `index.html`. It can define `create`, `mount` / `unmount` / `refresh` for its own editor, `onTimeline` to regenerate notes when the loop changes, `silent`, `synth`, `trackInfo` and `portMatch`. See `instruments/td3.js`.
+An instrument is a script in `instruments/` that registers itself on `window.VoltaInstruments` and is listed in `INSTRUMENT_CATALOG` in `voltaseq.html`. It can define `create`, `mount` / `unmount` / `refresh` for its own editor, `onTimeline` to regenerate notes when the loop changes, `silent`, `synth`, `trackInfo` and `portMatch`. See `instruments/td3.js`.
 
 ### KORG volca sample 2
 
