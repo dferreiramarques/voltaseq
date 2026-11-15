@@ -10,8 +10,12 @@
   document.querySelector('.header h1').innerHTML = svg('<path d="M3 6l5 12h3L6 6zM12 6l5 12h3L15 6z"/>','logo') + 'voltaseq<span class="brand-dot">.</span>';
   const productHome=document.createElement('a');productHome.href='index.html';productHome.setAttribute('aria-label','VoltaSeq product page');
   const brandHeading=document.querySelector('.header h1');while(brandHeading.firstChild)productHome.append(brandHeading.firstChild);brandHeading.append(productHome);
-  add(document.querySelector('.header'), 'span', 'brand-edition', 'Loop studio');
   const header = document.querySelector('.header-right');
+  const themeButton=add(header,'button','studio-theme-toggle');themeButton.id='studioThemeToggle';themeButton.type='button';
+  const sun='<path d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.36 6.36-1.41-1.41M7.05 7.05 5.64 5.64m12.72 0-1.41 1.41M7.05 16.95l-1.41 1.41"/><circle cx="12" cy="12" r="4"/>';
+  const moon='<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>';
+  function paintTheme(){const light=document.documentElement.dataset.studioTheme==='light';themeButton.innerHTML=svg(light?moon:sun);themeButton.setAttribute('aria-label',light?'Switch to dark theme':'Switch to light theme');themeButton.title=light?'Dark mode':'Light mode';themeButton.setAttribute('aria-pressed',String(light));}
+  themeButton.onclick=()=>{const next=document.documentElement.dataset.studioTheme==='light'?'dark':'light';document.documentElement.dataset.studioTheme=next;try{localStorage.setItem('voltaseq-studio-theme',next);}catch{}paintTheme();};paintTheme();
   const session = document.createElement('div'); session.className = 'session-name';
   session.innerHTML = '<i></i><span id="sessionName">Untitled session</span>';
   header.prepend(session);

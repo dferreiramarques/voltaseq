@@ -6,6 +6,8 @@
 
 This checkout includes the new Density × Cutoff-inspired visual direction, implemented as original CSS and JavaScript over the existing sequencer. It includes a persistent top transport, track pattern miniatures, contextual inspector, velocity and preview-level rotary controls, compact/comfortable density, editor focus, timeline zoom and an opt-in four-track demo.
 
+Use the sun/moon button in the sequencer header to switch between dark and light mode. The studio remembers this preference locally and restores it before rendering; the lime primary colour is retained in both themes.
+
 The reusable design system lives separately in `design-system/`. See its `README.md` for integration instructions and open `design-system/index.html` for the standalone reference. It has no link in the application and is excluded from the deployed app build. Run `node build.mjs` to validate syntax and generate `dist/`. Serve over HTTP; use `voltaseq.html?demo=1` to open the demo directly.
 
 Neither Density nor Cutoff packages are bundled. MIDI and SysEx exchanges still require browser permission and verification against the physical instrument.

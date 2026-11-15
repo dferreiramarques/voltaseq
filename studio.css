@@ -34,7 +34,8 @@ input[type=checkbox] {accent-color:var(--accent);width:13px;height:13px;}
 .header h1 .logo {width:19px;height:19px;}
 .header h1 a {display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;}
 .brand-dot {color:var(--accent);}
-.brand-edition {font:10px var(--font-mono);text-transform:uppercase;letter-spacing:1.5px;color:var(--text-secondary);padding-left:13px;border-left:1px solid var(--border);}
+.studio-theme-toggle {flex:none;width:30px;height:28px;min-height:28px;padding:5px;background:transparent;border:1px solid var(--border);}
+.studio-theme-toggle svg {width:16px;height:16px;}
 .header-right {gap:8px;min-width:0;}
 .file-btns {margin:0;gap:4px;}
 .header .settings-btn {height:28px;}
@@ -204,7 +205,55 @@ body[data-density=comfortable] .ctrl {margin-bottom:16px;}
 body[data-density=comfortable] input:not([type=checkbox]),body[data-density=comfortable] select {height:32px;}
 body.focus-mode .bottom-row {display:none;}
 body.focus-mode .workspace {grid-template-columns:minmax(0,1fr);}
+:root[data-studio-theme=light] {
+  color-scheme:light;
+  --bg-main:#f6f7f4;--bg-panel:#eef0ec;--bg-control:#ffffff;--bg-lighter:#e3e7df;--bg-roll:#fafbf8;
+  --border:#c7cfc2;--border-soft:#dce2d7;--text-primary:#242e20;--text-secondary:#56634f;
+  --accent:#b7ed82;--accent-alt:#416b1b;--accent-dark:#e1f2d0;--field:#ffffff;
+  --warning:#855b0c;--danger:#ab3545;--success:#426b23;--edit:#4d7b25;--on:#416b1b;
+}
+[data-studio-theme=light] .header {background:#f7f8f5;}
+[data-studio-theme=light] .header.recording {background:#f9e4e7;}
+[data-studio-theme=light] .track-item:hover {background:#e7ebe3;}
+[data-studio-theme=light] .track-item.active {background:#e1f2d0;border-color:#7f9d66;}
+[data-studio-theme=light] .track-item.active .inst-badge {background:#f3faed;color:#42602f;border-color:#b8cda7;}
+[data-studio-theme=light] .track-mute.muted {background:#ecd299;color:#5e400b;border-color:#b39b67;}
+[data-studio-theme=light] .add-track-row {border-color:#a9b6a0;}
+[data-studio-theme=light] .add-menu {background:#fff;}
+[data-studio-theme=light] .sidebar-footer .shortcut {color:#5b6c52;}
+[data-studio-theme=light] .editor {--bg-panel:#eef1e9;--bg-roll:#fafbf8;--bg-control:#fff;--bg-lighter:#e3e9dd;--border:#c7cfc2;--border-soft:#e0e5da;--bg-main:#f4f6ef;}
+[data-studio-theme=light] .editor-heading {background:#e9eee3;}
+[data-studio-theme=light] .tool-btn.active,[data-studio-theme=light] .toolbar #scriptBtn[aria-pressed=true] {background:#ddecce;color:#385f18;}
+[data-studio-theme=light] .toolbar .danger,[data-studio-theme=light] #deleteTrack {color:#943b49;}
+[data-studio-theme=light] .pos-display {color:#365e18;}
+[data-studio-theme=light] .keys-view,[data-studio-theme=light] .vel-label {background:#e5eadf;}
+[data-studio-theme=light] .pkey {background:#f6f8f2;color:#58664e;border-bottom-color:#d6ddce;}
+[data-studio-theme=light] .editor .pkey.black {background:#d6decd;color:#58644f;}
+[data-studio-theme=light] .pkey.c-note {color:#263b1b;font-weight:600;}
+[data-studio-theme=light] .ruler-view {background:#e9eee3;}
+[data-studio-theme=light] .bar-tick {color:#33462a;}
+[data-studio-theme=light] .bar-tick.beat {color:#718266;}
+[data-studio-theme=light] .note-block {border-color:#4b663b;box-shadow:none;}
+[data-studio-theme=light] .note-block.selected {outline-color:#253e17;}
+[data-studio-theme=light] .velocity-lane {background:#f1f5eb;}
+[data-studio-theme=light] .vel-head {border:1px solid #567342;}
+[data-studio-theme=light] .vel-stem {background:#587b3d;opacity:.8;}
+[data-studio-theme=light] .track-spark {opacity:1;}
+[data-studio-theme=light] .track-spark rect {stroke:#4a6636;stroke-width:.35;}
+[data-studio-theme=light] .studio-theme-toggle {color:#365e18;}
+[data-studio-theme=light] .rotary .arc-bg {stroke:#c6d0bc;}
+[data-studio-theme=light] .rotary .arc-on {stroke:#527c2e;}
+[data-studio-theme=light] .rotary .dial {fill:#f9fbf6;stroke:#9aa98e;}
+[data-studio-theme=light] .rotary .needle {stroke:#33492a;}
+[data-studio-theme=light] .inspector-note {color:#5b6c52;}
+[data-studio-theme=light] .status-bar {background:#e9eee3;color:#58694e;}
+[data-studio-theme=light] .status-val {color:#2f4325;}
+[data-studio-theme=light] .footer-version {color:#617556;}
+[data-studio-theme=light] .empty-roll {background:#fffffff5;border-color:#b3c4a5;box-shadow:0 12px 40px #24351a12;}
+[data-studio-theme=light] .vs-toast {background:#e2efd7;border-color:#96b17e;color:#2c4520;}
+[data-studio-theme=light] ::-webkit-scrollbar-track {background:#edf1e7;}
+[data-studio-theme=light] ::-webkit-scrollbar-thumb {background:#afbea2;border-color:#edf1e7;}
 @media(min-width:1500px) { :root {--sidebar-w:254px;--inspector-w:268px;} .header {height:54px;min-height:54px;} }
-@media(max-width:1150px) { :root {--sidebar-w:196px;--inspector-w:216px;} .brand-edition,.time-signature {display:none;} .global-transport {gap:10px;padding:0 12px;} .transport-field {padding:0 9px;} .toolbar {gap:7px;} .toolbar .tb-label {display:none;} .track-name {font-size:11px;} .header {gap:15px;padding:0 12px;} .midi-status {max-width:165px;} }
+@media(max-width:1150px) { :root {--sidebar-w:196px;--inspector-w:216px;} .time-signature {display:none;} .global-transport {gap:10px;padding:0 12px;} .transport-field {padding:0 9px;} .toolbar {gap:7px;} .toolbar .tb-label {display:none;} .track-name {font-size:11px;} .header {gap:15px;padding:0 12px;} .midi-status {max-width:165px;} }
 @media(max-width:950px) { .bottom-row {display:none;} .workspace {grid-template-columns:minmax(0,1fr);} .header .midi-status {display:none;} .session-name {font-size:10px;} .transport-tail {gap:5px;} }
 @media(max-width:640px) { :root {--sidebar-w:146px;} .header {height:auto;min-height:48px;gap:8px;flex-wrap:wrap;padding:10px;} .header h1 {font-size:16px;} .header-right {gap:4px;} .session-name,.header .file-btns {display:none;} .global-transport {height:auto;min-height:84px;gap:8px;flex-wrap:wrap;padding:8px 10px;} .transport-btns button {min-width:38px;padding:0 7px;} .transport-field {padding:0 7px;} .transport-tail {margin-left:0;} .transport-tail button {font-size:9px;} .toolbar {gap:5px;} .toolbar .tb-group {flex-wrap:wrap;} .toolbar #clearTrack {display:none;} .editor-type,.loop-summary,.status-hint,.footer-version {display:none;} .track-item {padding:6px;gap:5px;} .track-name {font-size:10px;} .inst-badge {display:none;} .sidebar-footer {padding:10px;} .empty-roll {left:16px;top:60px;width:220px;} .script-panel {position:absolute;inset:135px 0 27px auto;z-index:30;width:min(320px,90vw);} .status-info {gap:10px;} }
