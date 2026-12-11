@@ -124,6 +124,10 @@ The interface follows the [Ableton Live design system](https://github.com/rengwu
 
 volca sample 2 USB sample transfer from [volsa2](https://github.com/00nktk/volsa2) by 00nktk (MIT), reimplemented; part CCs from KORG's MIDI implementation chart. SidStation messages from the SidStation owner's manual (rev 2.2b). CRAFTsynth 2.0 parameters from the Modal Electronics user manual. MicroFreak CCs from the MicroFreak manual's CC overview and the midi.guide database. TD-3 SysEx and pattern format from community documentation by [303patterns.com](https://303patterns.com/td3-midi.html) and the [td3-tool](https://github.com/erikdevos/td3-tool) project; the codec here is an independent implementation, checked against a pattern read from a real TD-3.
 
+## Privacy
+
+Nothing you create is sent to a server: your data stays in your browser. Privacy policy: <https://dferreiramarques.github.io/voltaseq/privacy.html>
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
