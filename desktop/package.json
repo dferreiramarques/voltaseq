@@ -1,0 +1,39 @@
+{
+  "name": "voltaseq-desktop",
+  "productName": "VoltaSeq",
+  "version": "1.0.0",
+  "description": "VoltaSeq loop sequencer, offline desktop app",
+  "author": "David Marques",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "prepare-web": "node prepare-web.mjs",
+    "start": "npm run prepare-web && electron .",
+    "dist": "npm run prepare-web && electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@fontsource/inter": "5.3.2",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@fontsource/vt323": "5.3.1",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "jszip": "3.10.1"
+  },
+  "build": {
+    "appId": "io.monco.voltaseq",
+    "productName": "VoltaSeq",
+    "directories": { "output": "release" },
+    "files": ["main.js", "preload.js", "web/**/*", "package.json"],
+    "win": { "target": ["nsis", "portable"] },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "VoltaSeq-Setup-${version}.exe"
+    },
+    "portable": { "artifactName": "VoltaSeq-${version}-portable.exe" }
+  }
+}

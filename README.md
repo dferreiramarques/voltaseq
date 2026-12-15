@@ -85,6 +85,8 @@ The TD-3 only answers SysEx over **USB**, and its knobs (cutoff, resonance, enve
 
 Open `voltaseq.html` in a browser with Web MIDI (Chrome or Edge), pick your MIDI input and output, and press ▶ PLAY. Keep the `instruments/` folder next to `voltaseq.html`: instrument files load from there when you first add one of their tracks. Instruments that need SysEx (like the TD-3) ask for SysEx permission the first time you connect them.
 
+To use it offline on Windows, build the desktop app in `desktop/` (see `desktop/README.md`): the same studio in its own window, with fonts and JSZip included and MIDI and SysEx allowed.
+
 ## Adding an instrument
 
 An instrument is a script in `instruments/` that registers itself on `window.VoltaInstruments` and is listed in `INSTRUMENT_CATALOG` in `voltaseq.html`. It can define `create`, `mount` / `unmount` / `refresh` for its own editor, `onTimeline` to regenerate notes when the loop changes, `silent`, `synth`, `trackInfo` and `portMatch`. See `instruments/td3.js`.
