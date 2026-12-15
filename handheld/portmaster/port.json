@@ -1,0 +1,31 @@
+{
+  "version": 4,
+  "name": "voltaseq.zip",
+  "items": [
+    "VoltaSeq.sh",
+    "voltaseq"
+  ],
+  "items_opt": [],
+  "attr": {
+    "title": "VoltaSeq",
+    "porter": [
+      "David Ferreira Marques"
+    ],
+    "desc": "MIDI sequencer: a piano roll with several tracks, each playing a USB MIDI device or channel. Write notes with the pad or a MIDI keyboard, loop up to 64 bars, and open the projects saved by the VoltaSeq web app.",
+    "inst": "muOS: copy the voltaseq folder to ports and VoltaSeq.sh to ROMS/PORTS. Knulli and most others: copy both together to roms/ports. Projects are kept in voltaseq/projects: copy .zip files saved by the web app there to open them. Plug a USB MIDI synth (directly or through a hub) before or after starting. SELECT opens the menu; hold SELECT + START for one second to quit.",
+    "genres": [
+      "other"
+    ],
+    "image": null,
+    "rtr": true,
+    "exp": true,
+    "runtime": [],
+    "store": [],
+    "availability": "full",
+    "reqs": [],
+    "arch": [
+      "aarch64"
+    ],
+    "min_glibc": ""
+  }
+}
