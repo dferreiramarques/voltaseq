@@ -93,7 +93,7 @@ function openExternal(url) { if (/^https?:\/\//.test(url)) shell.openExternal(ur
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1024, minHeight: 640, show: false,
-    title: 'VoltaSeq', backgroundColor: '#111315', autoHideMenuBar: true,
+    title: 'VoltaSeq', backgroundColor: '#111315', autoHideMenuBar: true, icon: path.join(__dirname, 'build', 'icon.ico'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, spellcheck: false },
   });
   win.webContents.setWindowOpenHandler(({ url }) => { openExternal(url); return { action: 'deny' }; });

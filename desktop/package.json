@@ -10,7 +10,8 @@
   "scripts": {
     "prepare-web": "node prepare-web.mjs",
     "start": "npm run prepare-web && electron .",
-    "dist": "npm run prepare-web && electron-builder --win nsis portable"
+    "dist": "npm run prepare-web && electron-builder --win nsis portable",
+    "icon": "electron make-icon.js"
   },
   "devDependencies": {
     "@fontsource/ibm-plex-mono": "5.3.2",
@@ -25,15 +26,31 @@
   "build": {
     "appId": "io.monco.voltaseq",
     "productName": "VoltaSeq",
-    "directories": { "output": "release" },
-    "files": ["main.js", "preload.js", "web/**/*", "package.json"],
-    "win": { "target": ["nsis", "portable"] },
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "build/icon.ico",
+      "web/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.ico"
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "VoltaSeq-Setup-${version}.exe"
     },
-    "portable": { "artifactName": "VoltaSeq-${version}-portable.exe" }
+    "portable": {
+      "artifactName": "VoltaSeq-${version}-portable.exe"
+    }
   }
 }

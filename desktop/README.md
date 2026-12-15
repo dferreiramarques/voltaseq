@@ -32,6 +32,9 @@ repository root into `web/` and replaces its internet links with the local copie
 themselves are not changed. The script stops if a link it expects has changed or if anything is
 still loaded from the internet.
 
+The icon is drawn in `build/icon.svg` (the VoltaSeq mark, as in the web favicon). After changing
+it, run `npm run icon` to regenerate `build/icon.png` and `build/icon.ico` (16 to 256 px).
+
 The executables are not code-signed, so Windows SmartScreen warns the first time they run
 (More info › Run anyway).
 
