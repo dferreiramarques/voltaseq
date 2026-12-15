@@ -216,14 +216,10 @@ try { document.documentElement.dataset.studioTheme=localStorage.getItem('voltase
     .roll { flex: 1; overflow: auto; position: relative; background: var(--bg-roll); cursor: crosshair; }
     .roll-inner { position: relative; }
     .roll-grid { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; }
-    .add-bars {
-        position: absolute; top: 8px; width: 156px; z-index: 8;
-        background: var(--bg-panel); border: 1px solid var(--border); border-radius: 5px;
-        padding: 8px; display: flex; flex-direction: column; gap: 4px;
-    }
-    .ab-label { font-size: 8px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
-    .ab-row { display: flex; gap: 3px; }
-    .ab-btn { flex: 1; padding: 7px 2px; font-size: 9px; }
+    .add-bars { flex-wrap: nowrap; }
+    .ab-label.copy { color: #FFA300; margin-left: 4px; }
+    .ab-row { display: flex; gap: 2px; }
+    .toolbar .ab-btn { min-width: 30px; padding: 6px 4px; font-size: 10px; }
     .ab-btn.copy { background: rgba(255,163,0,0.12); border-color: #FFA300; color: #FFA300; }
     .ab-btn.copy:hover:not(:disabled) { background: #FFA300; color: var(--bg-main); border-color: #FFA300; }
     .ab-btn:disabled { opacity: 0.28; cursor: not-allowed; }
@@ -487,9 +483,8 @@ try { document.documentElement.dataset.studioTheme=localStorage.getItem('voltase
     .note-block { border-radius: 1px; box-shadow: none; border: 1px solid rgba(0,0,0,0.35); transition: none; }
     .note-block.playing { filter: brightness(1.45); box-shadow: none; }
     .playhead { width: 1px; background: var(--edit); box-shadow: none; }
-    .add-bars { border-radius: 0; padding: var(--space-3); box-shadow: none; }
-    .ab-label { text-transform: none; letter-spacing: 0; font-size: var(--text-micro); }
-    .ab-btn { height: var(--control-h); padding: 0 2px; font-size: var(--text-micro); }
+    .add-bars { gap: var(--space-2); }
+    .toolbar .ab-btn { padding: 0 var(--space-2); }
     .velocity-lane { height: 64px; min-height: 64px; }
     .vel-label { font: 500 var(--text-label)/1 var(--font-ui); letter-spacing: 0; text-transform: none; }
     .vel-head { box-shadow: none; border: 1px solid rgba(0,0,0,0.35); }
@@ -690,6 +685,7 @@ try { document.documentElement.dataset.studioTheme=localStorage.getItem('voltase
                     <span class="tb-label">View</span>
                     <div class="tool-select"><button class="tool-btn view-btn" data-v="notes" style="width:auto;padding:0 12px">Notes</button><button class="tool-btn view-btn" data-v="sound" style="width:auto;padding:0 12px">Sound</button></div>
                 </div>
+                <div class="tb-group add-bars" id="addBars" title="Append bars to the loop"></div>
                 <div class="tb-group">
                     <button id="scriptBtn" aria-pressed="false" aria-controls="scriptPanel" title="Note script: transform this track's notes with JavaScript">Script</button>
                 </div>
@@ -715,7 +711,6 @@ try { document.documentElement.dataset.studioTheme=localStorage.getItem('voltase
                         <div class="roll-inner" id="rollInner">
                             <div class="roll-grid" id="rollGrid"></div>
                             <div class="playhead" id="playhead"></div>
-                            <div class="add-bars" id="addBars"></div>
                         </div>
                     </div>
                 </div>
@@ -1601,7 +1596,7 @@ class Seq {
         const grid = document.getElementById('rollGrid');
         const tlWidth = this.loopBeats() * PX_BEAT;
         const fullH = 128 * ROW_H;
-        inner.style.width = (tlWidth + 200) + 'px';   // extra room so add-bars panel is scrollable into view
+        inner.style.width = tlWidth + 'px';
         inner.style.height = fullH + 'px';
         grid.style.width = tlWidth + 'px';
         grid.style.height = fullH + 'px';
@@ -1614,14 +1609,12 @@ class Seq {
     renderAddBars() {
         const el = document.getElementById('addBars');
         const sizes = [1, 2, 4, 8, 16];
-        const tlWidth = this.loopBeats() * PX_BEAT;
-        el.style.left = (tlWidth + 14) + 'px';
-        let html = '<div class="ab-label">+ empty bars</div><div class="ab-row">';
-        html += sizes.map(s => `<button class="ab-btn" data-n="${s}" data-copy="0">+${s}</button>`).join('');
-        html += '</div><div class="ab-label" style="color:#FFA300">+ copy previous</div><div class="ab-row">';
+        let html = '<span class="tb-label ab-label">Bars</span><div class="ab-row">';
+        html += sizes.map(s => `<button class="ab-btn" data-n="${s}" data-copy="0" title="Add ${s} empty bar${s > 1 ? 's' : ''}">+${s}</button>`).join('');
+        html += '</div><span class="tb-label ab-label copy">Copy</span><div class="ab-row">';
         html += sizes.map(s => {
             const dis = s > this.loopBars ? 'disabled' : '';
-            return `<button class="ab-btn copy" data-n="${s}" data-copy="1" ${dis}>+${s}</button>`;
+            return `<button class="ab-btn copy" data-n="${s}" data-copy="1" title="Repeat the last ${s} bar${s > 1 ? 's' : ''}" ${dis}>+${s}</button>`;
         }).join('');
         html += '</div>';
         el.innerHTML = html;
@@ -2426,7 +2419,6 @@ class Seq {
             document.getElementById('rulerView').scrollLeft = roll.scrollLeft;
             document.getElementById('keysView').scrollTop = roll.scrollTop;
             document.getElementById('velView').scrollLeft = roll.scrollLeft;
-            document.getElementById('addBars').style.top = (roll.scrollTop + 8) + 'px';  // keep panel in view
         });
     }
 
