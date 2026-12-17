@@ -19,8 +19,9 @@
 
   // Small seeded random generator, so a response can be repeated exactly.
   function rng(seed) {
-    let s = (seed >>> 0) || 1;
+    let s = (Math.imul((seed >>> 0) || 1, 2654435761) >>> 0) || 1;   // spread nearby seeds apart
     const next = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+    for (let i = 0; i < 4; i++) next();
     next.int = (lo, hi) => lo + Math.floor(next() * (hi - lo + 1));
     next.pick = a => a[Math.floor(next() * a.length)];
     return next;
