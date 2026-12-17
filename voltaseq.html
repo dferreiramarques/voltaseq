@@ -948,9 +948,9 @@ onmessage = e => {
   try {
     let fn = cache.get(code);
     if (!fn) {
-      fn = new Function('SCALES', 'clamp', 'rand', 'chance', 'pick', 'snapToScale', 'euclid', 'chords', 'NOTE_NAMES',
+      fn = new Function('SCALES', 'clamp', 'rand', 'chance', 'pick', 'snapToScale', 'euclid', 'chords', 'NOTE_NAMES', 'S',
         '"use strict";\\n' + code + '\\n;return typeof process === "function" ? process : null;')
-        (SCALES, clamp, rand, chance, pick, snapToScale, euclid, chords, NOTE_NAMES);
+        (SCALES, clamp, rand, chance, pick, snapToScale, euclid, chords, NOTE_NAMES, self.Schillinger || null);
       if (!fn) throw new Error('The script must define function process(notes, p, ctx)');
       if (cache.size > 20) cache.clear();
       cache.set(code, fn);
@@ -971,6 +971,8 @@ const SCRIPT_API_DOC = `// process(notes, p, ctx) returns the notes to play.
 // Helpers: rand(lo,hi) chance(p) pick(arr) clamp(v,lo,hi)
 //   snapToScale(note, root, scale) euclid(pulses, steps, rotate)
 //   chords(notes) SCALES NOTE_NAMES
+// Schillinger engine: S.resultant(a,b) S.rotate S.expand S.forms(steps)
+//   S.toMidi(step, scale, root) S.fromMidi S.cycle(start,'C5',n) S.chord S.zip
 `;
 const SCRIPT_EXAMPLES = [
     { name: 'Blank', code: SCRIPT_API_DOC + `
@@ -1083,6 +1085,27 @@ function process(notes, p, ctx) {
   return out;
 }
 ` },
+    { name: 'Schillinger rhythm', code: `// Interference rhythm r(a÷b): the track's notes take turns on its attacks.
+// Uses the Schillinger engine (S). Change a and b while it runs Live.
+// @param a 2 12 4 1
+// @param b 2 12 3 1
+// @param rotate 0 11 0 1
+// @param unit 1/16|1/8|1/4
+
+function process(notes, p, ctx) {
+  if (!notes.length) return notes;
+  const g = { '1/16': 0.25, '1/8': 0.5, '1/4': 1 }[p.unit];
+  const durs = S.rotate(S.resultant(p.a, p.b), p.rotate);
+  const pitches = [...notes].sort((x, y) => x.startBeat - y.startBeat);
+  const out = []; let t = 0, i = 0;
+  while (t < ctx.loopBeats) {
+    const d = durs[i % durs.length] * g, src = pitches[i % pitches.length];
+    out.push({ ...src, startBeat: t, durBeats: Math.min(d, g * 2) });
+    t += d; i++;
+  }
+  return out;
+}
+` },
 ];
 
 // Parse "// @param" lines into control definitions.
@@ -1111,7 +1134,9 @@ function parseScriptParams(code) {
 class ScriptRunner {
     constructor() { this.jobs = new Map(); this.nextId = 1; this.worker = null; }
     spawn() {
-        const url = URL.createObjectURL(new Blob([SCRIPT_WORKER_SRC], { type: 'text/javascript' }));
+        // the Schillinger engine (compose/schillinger.js) is rebuilt inside the worker as S
+        const pre = window.Schillinger && Schillinger.factory ? '(' + Schillinger.factory.toString() + ')(self);\n' : '';
+        const url = URL.createObjectURL(new Blob([pre + SCRIPT_WORKER_SRC], { type: 'text/javascript' }));
         this.worker = new Worker(url);
         URL.revokeObjectURL(url);
         this.worker.onmessage = e => {
@@ -2533,5 +2558,7 @@ class Seq {
 window.seq = new Seq();
 </script>
 <script src="studio.js"></script>
+<script src="compose/schillinger.js"></script>
+<script src="compose/panel.js"></script>
 </body>
 </html>

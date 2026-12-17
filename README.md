@@ -53,6 +53,16 @@ function process(notes, p, ctx) {
 - **Sandbox:** scripts run in a Web Worker without network or storage access. A script that runs longer than 500 ms is stopped. Results are checked before they play: notes are kept between 0 and 127, velocities between 1 and 127, and start times are wrapped into the loop.
 - Scripts and their settings are saved in the project.
 
+## Compose (Schillinger)
+
+Press **Compose** in the toolbar to open a panel that writes notes into the active track with Joseph Schillinger's procedures. The engine is `compose/schillinger.js`, shared with the other monco music apps.
+
+- **Rhythm:** two or three generators (e.g. 4 and 3) make an interference rhythm r(4÷3) = 3 1 2 2 1 3. Write it as drum layers (generator a, generator b and the resultant on three notes) or on one note. Rotate and expand it, and repeat it to fill the loop.
+- **Develop theme:** the track's notes (or the selection) are the theme. It is played in its geometric forms (original, retrograde, inversion, retrograde inversion), with the intervals scaled and the rhythm rotated in each section, using the theme's own rhythm or a resultant.
+- **Harmony:** diatonic cycles C3, C5 and C7, up or down, from any degree; triads or sevenths, with optional bass, one or two bars each or resultant lengths.
+- **Apply** replaces the track's notes (Ctrl+Z undoes it). **New track** writes into a new MIDI track instead, which is also how to use it next to the TD-3 and volca tracks.
+- Note scripts can use the same engine as `S` (`S.resultant(4, 3)`, `S.forms(steps)`, `S.cycle(0, 'C5', 4)`…). See the **Schillinger rhythm** example.
+
 ## Instruments
 
 Press **Add Track** and choose an instrument.

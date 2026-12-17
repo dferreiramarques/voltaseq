@@ -14,6 +14,7 @@ mkdirSync(join(web, 'vendor', 'fonts'), { recursive: true });
 
 for (const f of ['voltaseq.html', 'studio.css', 'studio.js', 'LICENSE', 'THIRD-PARTY-NOTICES.md']) copyFileSync(join(root, f), join(web, f));
 cpSync(join(root, 'instruments'), join(web, 'instruments'), { recursive: true });
+cpSync(join(root, 'compose'), join(web, 'compose'), { recursive: true });
 
 // Fonts: the families and weights the Google Fonts links ask for, Latin subsets only.
 function fontCss(pkg, weights) {
